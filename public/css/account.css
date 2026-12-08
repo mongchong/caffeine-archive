@@ -51,6 +51,24 @@
 .w-group::after { content: ''; flex: 1; border-top: 1px dashed var(--ink-soft); }
 
 .w-q { margin-bottom: 13px; }
+.w-ok { margin: 11px 0 15px; font-size: calc(13px * var(--fs)); font-weight: 700; color: var(--ink); }
+/* 후기의 선택 질문 칸: 접혀 있고 눌러서 펼침 */
+.w-sec { margin: 0 0 9px; border: 1.5px solid var(--ink); background: var(--paper); }
+.w-sec:nth-of-type(odd) { transform: rotate(-.3deg); }
+.w-sec:nth-of-type(even) { transform: rotate(.3deg); }
+.w-sec summary {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px;
+  padding: 11px 13px 12px; cursor: pointer; list-style: none;
+}
+.w-sec summary::-webkit-details-marker { display: none; }
+.w-sec summary::before { content: '+'; width: 13px; font-weight: 700; }
+.w-sec[open] summary::before { content: '−'; }
+.w-sec summary b { font-size: calc(15px * var(--fs)); }
+.w-sec summary small { font-size: calc(12px * var(--fs)); color: var(--ink-soft); }
+.w-sec-n { margin-left: auto; padding: 0 5px 1px; background: var(--hi); font-style: normal; font-weight: 700; font-size: calc(11.5px * var(--fs)); }
+.w-sec[open] { background: var(--paper-2); }
+.w-sec[open] summary { border-bottom: 1px dashed var(--ink-soft); margin-bottom: 11px; }
+.w-sec .w-q { padding: 0 13px; }
 .w-label { display: block; margin-bottom: 6px; font-size: calc(13.5px * var(--fs)); font-weight: 700; }
 .w-label small { margin-left: 6px; font-weight: 400; font-size: calc(11px * var(--fs)); color: var(--ink-soft); }
 .w-label .req { padding: 1px 5px 2px; background: var(--mood); color: var(--paper); font-weight: 700; font-size: calc(10.5px * var(--fs)); }
