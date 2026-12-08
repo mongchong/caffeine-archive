@@ -96,7 +96,6 @@ window.Me = (() => {
             `<button type="button" role="radio" class="sw${c === newColor ? ' on' : ''}" style="--c:${esc(c)}" data-me="newc" data-color="${esc(c)}" aria-checked="${c === newColor}" aria-label="색 ${esc(c)}"></button>`).join('')}</li>
         </ul>
         <ul class="menu">
-          <li><button type="button" data-me="about" data-from="home">카페인 아카이브는요<i aria-hidden="true">›</i></button></li>
           <li><button type="button" data-me="settings">설정<i aria-hidden="true">›</i></button></li>
         </ul>
       </div>`;
@@ -159,12 +158,11 @@ window.Me = (() => {
   // ---------- 앱 소개 ----------
   // 왜 만들었는지. README 소개글을 짧게 줄인 것 (README를 고치면 같이 보기)
   function aboutHTML(from) {
-    const member = !!Reviews.me().profile;
     return `
-      <header class="w-head has-back">
-        <button type="button" class="w-back" data-me="${from === 'settings' ? 'settings' : 'home'}" aria-label="뒤로">‹</button>
+      <header class="w-head${from === 'settings' ? ' has-back' : ''}">
+        ${from === 'settings' ? '<button type="button" class="w-back" data-me="settings" aria-label="설정으로">‹</button>' : ''}
         <button type="button" class="w-x" data-act="close" aria-label="닫기">×</button>
-        <small>${member && from !== 'settings' ? '내 프로필' : '설정'}</small>
+        <small>${from === 'settings' ? '설정' : '소개'}</small>
         <h2>카페인 아카이브는요</h2>
       </header>
       <div class="w-body about">
@@ -328,5 +326,8 @@ window.Me = (() => {
     paint(inp.dataset.id, inp.value.toLowerCase());
   });
 
-  return { open, settings };
+  // 상단 로고 옆 ? 버튼
+  const about = () => Reviews.show(aboutHTML('top'), 'about');
+
+  return { open, settings, about };
 })();
