@@ -16,6 +16,7 @@
   font-size: 15.5px;
 }
 .gopen { flex: 1; min-width: 0; }
+.gstar { display: grid; place-items: center; font-size: 14px; line-height: 1; color: var(--ink); }
 /* 직접 만든 그룹만: 오른쪽 끝 지우기 */
 .gdel {
   flex: none;

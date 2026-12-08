@@ -39,5 +39,5 @@ Reviews.onChange(async s => {
 // 닉네임까지 있으면 내 프로필(그룹·설정), 아니면 로그인이나 닉네임 정하기
 $('#me').addEventListener('click', () => Reviews.me().profile ? Me.open() : Reviews.openAccount());
 
-window.App = { openGroup, closeGroup, refreshMyLists, myLists: () => state.myLists, groupId: () => state.group };
+window.App = { openGroup, closeGroup, refreshMyLists, myLists: () => state.myLists, groupId: () => state.group, REVIEWS_GROUP };
 
