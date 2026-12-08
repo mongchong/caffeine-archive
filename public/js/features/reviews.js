@@ -415,12 +415,16 @@ window.Reviews = (() => {
     draft = { rating: existing?.rating || 0, body: existing?.body || '' };
     QS.forEach(q => { draft[q.k] = existing?.[q.k] ?? (q.multi ? [] : null); });
 
-    const qs = Q.map(q => q.group
-      ? `<p class="w-group">${esc(q.group)}</p>`
-      : `<div class="w-q${q.big ? ' big' : ''}">
+    const qHTML = q => `<div class="w-q${q.big ? ' big' : ''}">
           <span class="w-label">${esc(q.label)}${q.note ? `<small>${esc(q.note)}</small>` : ''}</span>
           <div class="w-opts">${q.opts.map(o => optHTML(q, o)).join('')}</div>
-        </div>`).join('');
+        </div>`;
+    // 맨 앞 질문(카공·느좋)은 늘 보이고, 공간·시간·메뉴·분위기는 접어 둠. 이미 고른 게 있는 칸만 펼침
+    const [top, ...more] = sections();
+    const secs = more.map(s => `<details class="w-sec" data-keys="${s.qs.map(q => q.k).join(' ')}"${s.qs.some(picked) ? ' open' : ''}>
+        <summary><b>${esc(s.title)}</b><small>${s.qs.map(q => esc(q.label)).join(' · ')}</small>${secCount(s.qs)}</summary>
+        ${s.qs.map(qHTML).join('')}
+      </details>`).join('');
 
     show(`
       ${head(`${mark(profile.mark)} ${esc(profile.nickname)} 이름으로 올라가요${LIVE ? '' : ' · 데모'}`, esc(cafe.name))}
@@ -429,13 +433,16 @@ window.Reviews = (() => {
           <span class="w-label">별점 <small class="req">필수</small></span>
           <div id="stars">${starsHTML()}</div>
         </div>
-        <p class="w-hint">여기부터는 아는 것만 톡톡 눌러 주세요. 모르면 비워 두고, 한 번 더 누르면 취소돼요.</p>
-        ${qs}
+        <p class="w-ok">별점만 있어도 올릴 수 있어요. 아래는 아는 것만 골라 주세요.</p>
+        ${top.qs.map(qHTML).join('')}
         <p class="w-group">한마디</p>
         <label class="w-text">
           <textarea id="w-body" maxlength="${MAX_TEXT}" rows="3" placeholder="다음에 갈 사람한테 해주고 싶은 말 (안 써도 돼요)">${esc(draft.body)}</textarea>
           <small id="w-len">${draft.body.length}/${MAX_TEXT}</small>
         </label>
+        <p class="w-group">더 알려 주기</p>
+        <p class="w-hint">눌러서 펼쳐요. 모르는 건 비워 두고, 한 번 더 누르면 취소돼요.</p>
+        ${secs}
         ${existing ? '<button type="button" class="w-del" data-act="del-review">내 후기 지우기</button>' : ''}
       </div>
       <footer class="w-foot">
@@ -444,6 +451,15 @@ window.Reviews = (() => {
       </footer>`, 'form');
     refreshSend();
   }
+
+  // 질문을 칸으로: 맨 앞(그룹 제목 전)은 늘 보이는 칸, 나머지는 그룹 제목마다 한 칸
+  function sections() {
+    const out = [{ title: null, qs: [] }];
+    Q.forEach(q => q.group ? out.push({ title: q.group, qs: [] }) : out.at(-1).qs.push(q));
+    return out;
+  }
+  const picked = q => q.multi ? (draft[q.k]?.length || 0) > 0 : draft[q.k] !== null && draft[q.k] !== undefined;
+  const secCount = qs => { const n = qs.filter(picked).length; return `<em class="w-sec-n"${n ? '' : ' hidden'}>${n}개 골랐어요</em>`; };
 
   function extras() {
     return QS.filter(q => q.multi ? draft[q.k]?.length : draft[q.k] !== null && draft[q.k] !== undefined).length
@@ -579,6 +595,11 @@ window.Reviews = (() => {
         x.classList.toggle('on', on);
         x.setAttribute('aria-pressed', on);
       });
+      const sec = b.closest('.w-sec');
+      if (sec) {
+        const keys = sec.dataset.keys.split(' ');
+        sec.querySelector('.w-sec-n').outerHTML = secCount(QS.filter(x => keys.includes(x.k)));
+      }
       refreshSend();
       return;
     }
