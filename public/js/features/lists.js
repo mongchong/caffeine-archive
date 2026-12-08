@@ -122,6 +122,15 @@ window.Lists = (() => {
     if (error) throw error;
   }
 
+  // 그룹 지우기: 비어 있으면 바로, 카페가 담겨 있으면 물어보고. 지웠으면 true
+  async function removeAsk(l) {
+    const n = l.items?.length || 0;
+    if (n && !confirm(`"${l.name}" 그룹을 지울까요? 담긴 카페 ${n}곳 목록도 같이 없어져요.`)) return false;
+    await remove(l.id);
+    Reviews.toast(`"${l.name}" 그룹을 지웠어요`);
+    return true;
+  }
+
   async function remove(id) {
     if (!LIVE) { demo.save(demo.all().filter(l => l.id !== id)); return; }
     const db = await Reviews.db();
@@ -358,5 +367,5 @@ window.Lists = (() => {
     $('#panel [data-list-act="create"]')?.click();
   });
 
-  return { live: LIVE, BASE_COLORS, palette, addColor, colorOf, setColor, label, syncFromReview, mine, create, rename, remove, add, drop, share, unshare, shared, linkTo, sendLink, openPicker, toggleHeart };
+  return { live: LIVE, BASE_COLORS, palette, addColor, colorOf, setColor, label, syncFromReview, mine, create, rename, remove, removeAsk, add, drop, share, unshare, shared, linkTo, sendLink, openPicker, toggleHeart };
 })();

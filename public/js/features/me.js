@@ -25,6 +25,7 @@ window.Me = (() => {
         ${l.share_id ? '<em class="live">공유 중</em>' : ''}
         <span>${l.items.length}곳</span><i aria-hidden="true">›</i>
       </button>
+      ${l.kind ? '' : `<button type="button" class="gdel" data-me="del" data-id="${esc(l.id)}" aria-label="${esc(l.name)} 그룹 지우기">×</button>`}
     </div>${open ? paletteHTML(l) : ''}</li>`;
   }
 
@@ -157,6 +158,21 @@ window.Me = (() => {
       return repaint();
     }
     if (act === 'pick') return paint(b.dataset.id, b.dataset.color);
+    if (act === 'del') {
+      const l = lists.find(x => x.id === b.dataset.id);
+      if (!l || l.kind) return;
+      b.disabled = true;
+      try {
+        if (!await Lists.removeAsk(l)) { b.disabled = false; return; }
+        if (App.groupId() === l.id) App.closeGroup();
+        await App.refreshMyLists();
+        return open();
+      } catch (err) {
+        console.error(err);
+        b.disabled = false;
+        return Reviews.toast('못 지웠어요. 잠시 뒤 다시 해 주세요');
+      }
+    }
     if (act === 'new') {
       const inp = $('#me-new');
       const name = inp.value.trim();

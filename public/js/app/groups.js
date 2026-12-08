@@ -61,8 +61,7 @@ async function onGroupAction(act) {
       return openGroup(l.id, { fit: false, sheet: false });
     }
     if (act === 'delete' && l) {
-      if (!confirm(`"${l.name}" 그룹을 지울까요? 담긴 카페 목록도 같이 없어져요.`)) return;
-      await Lists.remove(l.id);
+      if (!await Lists.removeAsk(l)) return;
       await refreshMyLists();
       return closeGroup();
     }
