@@ -7,6 +7,7 @@ window.Me = (() => {
   let lists = [];
   let reviewed = 0;     // 후기 쓴 카페 수
   let painting = null;   // 색 고르는 중인 그룹 id
+  let newColor = null;   // 새로 만들 그룹 색
 
   // 색 점을 누르면 그 줄 아래에 팔레트. 맨 끝 +는 직접 색 고르기
   function paletteHTML(l) {
@@ -81,6 +82,8 @@ window.Me = (() => {
             <input id="me-new" maxlength="20" placeholder="새 그룹 이름 (예: 성수 투어)" autocomplete="off" enterkeyhint="done">
             <button type="button" data-me="new">+ 만들기</button>
           </li>
+          <li class="new-pal" role="radiogroup" aria-label="새 그룹 색">${Lists.palette(lists).map(c =>
+            `<button type="button" role="radio" class="sw${c === newColor ? ' on' : ''}" style="--c:${esc(c)}" data-me="newc" data-color="${esc(c)}" aria-checked="${c === newColor}" aria-label="색 ${esc(c)}"></button>`).join('')}</li>
         </ul>
         <ul class="menu">
           <li><button type="button" data-me="settings">설정<i aria-hidden="true">›</i></button></li>
@@ -144,9 +147,11 @@ window.Me = (() => {
   async function open() {
     if (!Reviews.me().profile) return Reviews.openAccount();
     painting = null;
+    newColor = null;
     const [l, r] = await Promise.allSettled([Lists.mine(), Reviews.reviewedIds()]);
     lists = l.status === 'fulfilled' ? l.value : (console.error(l.reason), []);
     reviewed = r.status === 'fulfilled' ? r.value.length : 0;
+    newColor = newColor || Lists.nextColor(lists);
     Reviews.show(homeHTML(), 'me');
   }
 
@@ -172,6 +177,15 @@ window.Me = (() => {
       return repaint();
     }
     if (act === 'pick') return paint(b.dataset.id, b.dataset.color);
+    if (act === 'newc') {   // 새 그룹 색: 다시 그리면 쓰던 이름이 지워지니 표시만 바꿈
+      newColor = b.dataset.color;
+      b.parentElement.querySelectorAll('.sw').forEach(x => {
+        const on = x === b;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-checked', on);
+      });
+      return;
+    }
     if (act === 'del') {
       const l = lists.find(x => x.id === b.dataset.id);
       if (!l || l.kind) return;
@@ -193,7 +207,8 @@ window.Me = (() => {
       if (!name) return inp.focus();
       b.disabled = true;
       try {
-        await Lists.create(name);
+        await Lists.create(name, newColor);
+        newColor = null;
         await App.refreshMyLists();
         await open();
         return Reviews.toast(`"${name}" 그룹을 만들었어요`);

@@ -4,8 +4,10 @@ window.Lists = (() => {
   const LS = 'caffeine-demo-lists';
   const MAX_NAME = 20;
 
-  // 그룹 색: 기본 4색 + 사용자가 직접 추가한 색(이 기기에 저장) + 이미 그룹에 쓰고 있는 색
+  // 그룹 색: 기본 팔레트 10색 + 사용자가 직접 추가한 색(이 기기에 저장) + 이미 그룹에 쓰고 있는 색
+  // BASE_COLORS(앞 4색)는 색 없는 예전 그룹의 기본색이라 순서 그대로 둠
   const BASE_COLORS = ['#56622b', '#c2452d', '#d9a21b', '#2e6f66'];
+  const PALETTE = [...BASE_COLORS, '#d1495b', '#b5653a', '#8a5a3b', '#7a4a6e', '#8a9a5b', '#4a4440'];
   const COLOR_KEY = 'caffeine-colors';
   const HEX = /^#[0-9a-f]{6}$/;
   const customColors = () => { try { return (JSON.parse(localStorage.getItem(COLOR_KEY)) || []).filter(c => HEX.test(c)); } catch { return []; } };
@@ -17,7 +19,12 @@ window.Lists = (() => {
     try { localStorage.setItem(COLOR_KEY, JSON.stringify(a.slice(-12))); } catch {}
   }
   function palette(lists = []) {
-    return [...new Set([...BASE_COLORS, ...customColors(), ...lists.map(l => l.color).filter(Boolean)])];
+    return [...new Set([...PALETTE, ...customColors(), ...lists.map(l => l.color).filter(Boolean)])];
+  }
+  // 새 그룹에 먼저 골라 둘 색: 팔레트에서 아직 안 쓴 색, 다 썼으면 돌려 쓰기
+  function nextColor(lists = []) {
+    const used = new Set(lists.map(l => l.color));
+    return PALETTE.find(c => !used.has(c)) || PALETTE[lists.length % PALETTE.length];
   }
   // 색을 안 고른 그룹: 하트는 분홍빛 빨강, 카공은 올리브, 느좋은 다홍, 나머지는 만든 순서대로 기본색 돌려 쓰기
   const HEART_COLOR = '#d1495b';
@@ -343,7 +350,7 @@ window.Lists = (() => {
       if (!name) return $('#new-list').focus();
       b.disabled = true;
       try {
-        const l = await create(name);
+        const l = await create(name, nextColor(lists));
         await add(l.id, cafe.id);
         l.items = [cafe.id];
         lists.push({ ...l, color: colorOf(l, lists.length) });
@@ -367,5 +374,5 @@ window.Lists = (() => {
     $('#panel [data-list-act="create"]')?.click();
   });
 
-  return { live: LIVE, BASE_COLORS, palette, addColor, colorOf, setColor, label, syncFromReview, mine, create, rename, remove, removeAsk, add, drop, share, unshare, shared, linkTo, sendLink, openPicker, toggleHeart };
+  return { live: LIVE, BASE_COLORS, palette, nextColor, addColor, colorOf, setColor, label, syncFromReview, mine, create, rename, remove, removeAsk, add, drop, share, unshare, shared, linkTo, sendLink, openPicker, toggleHeart };
 })();
