@@ -147,12 +147,37 @@ handle.addEventListener('keydown', e => {
 // 내 위치
 $('#locate').addEventListener('click', () => map.locate({ enableHighAccuracy: true }));
 map.on('locationfound', e => {
-  me?.remove();
-  me = L.circleMarker(e.latlng, {
-    radius: 8, color: '#211a15', weight: 3, fillColor: '#f2c230', fillOpacity: 1
-  }).addTo(map);
+  showMe(e.latlng);
   panAbove(e.latlng, DOT_ZOOM + 1);
 });
+
+// 내 위치 표식: 잉크색 점 + 퍼지는 테두리 + "나". 노란 점(내 후기)·핀(선택한 카페)과 헷갈리지 않게
+function showMe(latlng) {
+  me?.remove();
+  me = L.marker(latlng, {
+    icon: L.divIcon({ className: 'me-loc', iconSize: null, html: '<i></i><b>나</b>' }),
+    interactive: false, keyboard: false, zIndexOffset: 2000
+  }).addTo(map);
+}
+
+// 처음 들어올 때 내 위치를 물어봄. 허용하면 내 위치 근처로 옮기고, 거부·실패·서비스 지역 밖이면 그대로
+// 위치를 기다리는 동안엔 원래 처음 화면을 보여 주고, 그사이 사용자가 지도를 움직였거나
+// 링크(?cafe 등)로 들어왔거나 다른 걸 열었으면 표식만 찍고 화면은 안 옮김
+const LINKED = !!location.search;
+let touched = false;
+map.on('dragstart', () => { touched = true; });
+function locateAtStart() {
+  if (!navigator.geolocation || !state.stations.length) return;
+  const area = L.latLngBounds(state.stations.map(s => [s.lat, s.lng])).pad(0.05);
+  navigator.geolocation.getCurrentPosition(p => {
+    const ll = L.latLng(p.coords.latitude, p.coords.longitude);
+    if (!area.contains(ll)) return;
+    state.here = ll;
+    showMe(ll);
+    if (LINKED || touched || state.open || state.station !== 'all' || state.results || groupView()) return;
+    startView();
+  }, () => {}, { timeout: 10000, maximumAge: 600000 });
+}
 map.on('locationerror', () => alert('위치를 가져오지 못했어요. 브라우저 위치 권한을 확인해 주세요.'));
 
 // 시작: 역과 분류된 카페부터 불러옴
@@ -163,6 +188,7 @@ map.on('locationerror', () => alert('위치를 가져오지 못했어요. 브라
     state.classified = remember(classified);
     drawStations();
     startView();
+    locateAtStart();
     await refreshView();
     resumeWrite();
   } catch (err) {

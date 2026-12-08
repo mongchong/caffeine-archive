@@ -19,6 +19,7 @@ const state = {
   mode: 'type', type: 'all', station: 'all',
   stations: [], classified: [], nearby: [], stationCafes: [], results: null,
   cache: new Map(), open: null, query: { type: '', station: '' },
+  here: null,   // 받아 온 내 위치 (서비스 지역 안일 때만)
   myLists: [], group: null, groupCafes: [], shared: null,
   reviewed: new Set()
 };
