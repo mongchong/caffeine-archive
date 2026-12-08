@@ -157,3 +157,13 @@
 .new-row input:focus { outline: 2px solid var(--hi); outline-offset: 1px; border-style: solid; }
 .new-row button { flex: none; padding: 0 12px; border: 1.5px solid var(--ink); background: var(--hi); font-weight: 700; font-size: calc(13.5px * var(--fs)); }
 .new-row button:disabled { opacity: .5; }
+
+/* 앱 소개 */
+.about p { font-size: calc(14.5px * var(--fs)); line-height: 1.7; }
+.about b { background: linear-gradient(transparent 60%, var(--hi) 60%); }
+.about a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+.about-lead { margin: 4px 0 17px; font-size: calc(16px * var(--fs)) !important; font-weight: 700; line-height: 1.6 !important; }
+.about-pair { padding: 11px 13px 12px; border: 2px solid var(--ink); background: var(--paper-2); box-shadow: 3px 3px 0 var(--ink); transform: rotate(-.5deg); }
+.about-pair p { display: flex; align-items: center; gap: 9px; }
+.about-pair p + p { margin-top: 7px; }
+.about-src { margin-top: 23px; padding-top: 11px; border-top: 1px dashed var(--ink-soft); font-size: calc(11.5px * var(--fs)) !important; line-height: 1.55 !important; color: var(--ink-soft); }
