@@ -16,6 +16,18 @@
   font-size: 15.5px;
 }
 .gopen { flex: 1; min-width: 0; }
+/* 직접 만든 그룹만: 오른쪽 끝 지우기 */
+.gdel {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  border: 1.5px dashed var(--ink-soft);
+  color: var(--ink-soft);
+  font-size: 19px;
+  line-height: 1;
+}
+.gdel:active { border-style: solid; border-color: var(--mood); color: var(--mood); }
 .gdot {
   flex: none;
   width: 26px;
