@@ -69,6 +69,12 @@ $('#chip-list').addEventListener('click', e => {
 
 $('#hint').addEventListener('click', () => map.flyTo(map.getCenter(), DOT_ZOOM, { duration: .5 }));
 
+// 목록을 한 화면쯤 내리면 맨 위로 버튼
+$('#list').addEventListener('scroll', () => {
+  $('#to-top').hidden = $('#list').scrollTop < 400;
+}, { passive: true });
+$('#to-top').addEventListener('click', () => $('#list').scrollTo({ top: 0, behavior: 'smooth' }));
+
 $('#list').addEventListener('click', e => {
   if (e.target.closest('[data-more]')) return showMoreList();
   const g = e.target.closest('[data-g]');

@@ -11,6 +11,7 @@
   }
   .handle { pointer-events: none; }
   .handle span { display: none; }
+  body[data-sheet] .to-top:not([hidden]) { display: block; }   /* 넓은 화면은 목록이 늘 펼쳐져 있음 */
   .detail { left: auto; right: 405px; bottom: 18px; width: 340px; }
   .locate, body[data-sheet] .locate { right: auto; left: 15px; bottom: 26px; visibility: visible; }
   .panel { inset: 18px 19px 18px auto; width: 430px; border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
