@@ -76,6 +76,19 @@ function pinIcon(c, on, color) {
   return L.divIcon({ className: `pin pin-${k}${on ? ' is-on' : ''}${mine}`, iconSize: null, html: `<b${style}>${esc(label)}</b>` });
 }
 
+// 분류 안 된 카페 점: 테두리 없는 연한 점 (진한 동그라미가 몰리면 눈이 불편해서)
+// 연한 라떼색 = 아직 후기 없음, 진한 커피색 = 후기 있음, 노랑 = 내가 후기 씀. 줌 15엔 작게, 17부터 조금 크게
+function dotStyle(c, grow) {
+  const mine = state.reviewed.has(c.id);
+  const has = c.review_count > 0;
+  return {
+    radius: (mine ? 6.5 : has ? 5.5 : 4.5) + grow,
+    stroke: false,
+    fillColor: mine ? '#e8a913' : has ? '#8a5a3b' : '#c9a98a',
+    fillOpacity: mine || has ? 0.95 : 0.8
+  };
+}
+
 function drawMap() {
   pinLayer.clearLayers();
   dotLayer.clearLayers();
@@ -111,6 +124,8 @@ function drawMap() {
   });
 
   // 분류 안 된 카페는 작은 점으로 (캔버스라 수백 개여도 가벼움)
+  const z = map.getZoom();
+  const grow = z >= NAME_ZOOM ? 1 : z >= RATING_ZOOM ? 0 : -1;   // 멀리서는 작게, 당길수록 크게
   const dots = state.type !== 'all' ? [] :
     state.station !== 'all' ? state.stationCafes :
     state.results ? state.results : state.nearby;
@@ -118,11 +133,8 @@ function drawMap() {
     if (pins.has(c.id)) return;
     // 점은 지도 위 그림이라 클릭이 지도까지 올라가면 바로 닫혀 버림 → bubblingMouseEvents 끔
     // 다시 그리는 건 클릭 처리가 끝난 다음에
-    const mine = state.reviewed.has(c.id);
-    L.circleMarker([c.lat, c.lng], {
-      renderer: dotRenderer, radius: mine ? 8 : 6, weight: mine ? 3 : 2, bubblingMouseEvents: false,
-      color: '#211a15', fillColor: mine ? '#f2c230' : '#fffaf0', fillOpacity: 1
-    }).on('click', () => setTimeout(() => openCafe(c.id))).addTo(dotLayer);
+    L.circleMarker([c.lat, c.lng], { renderer: dotRenderer, bubblingMouseEvents: false, ...dotStyle(c, grow) })
+      .on('click', () => setTimeout(() => openCafe(c.id))).addTo(dotLayer);
   });
   tagged = [
     ...[...pins.values()].map(c => ({ c, pin: true })),
