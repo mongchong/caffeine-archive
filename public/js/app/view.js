@@ -39,7 +39,7 @@ map.on('moveend', () => {
   clearTimeout(moveTimer);
   moveTimer = setTimeout(refreshView, 250);
 });
-map.on('zoomend', toggleLabels);
+map.on('zoomend', () => { toggleLabels(); drawTags(); });
 
 async function reloadClassified() {
   await Cafes.reload();
@@ -93,6 +93,8 @@ function drawMap() {
         .on('click', () => openCafe(c.id))
         .addTo(pinLayer);
     });
+    tagged = [...pins.values()].map(c => ({ c, pin: true }));
+    drawTags();
     return;
   }
   state.classified.filter(matchesType).forEach(c => pins.set(c.id, c));
@@ -122,5 +124,44 @@ function drawMap() {
       color: '#211a15', fillColor: mine ? '#f2c230' : '#fffaf0', fillOpacity: 1
     }).on('click', () => setTimeout(() => openCafe(c.id))).addTo(dotLayer);
   });
+  tagged = [
+    ...[...pins.values()].map(c => ({ c, pin: true })),
+    ...dots.filter(c => !pins.has(c.id)).map(c => ({ c, pin: false }))
+  ];
+  drawTags();
+}
+
+// 확대할수록 자세히: RATING_ZOOM부터 후기 있는 카페 옆에 ★별점, NAME_ZOOM부터 밑에 카페 이름
+// 화면 안에 있는 것만, 많으면 후기 많은 순으로 잘라서 그림
+let tagged = [];
+const MAX_TAGS = 160;
+function drawTags() {
+  tagLayer.clearLayers();
+  const z = map.getZoom();
+  if (z < RATING_ZOOM) return;
+  const names = z >= NAME_ZOOM;
+  const b = map.getBounds();
+  // 이름표끼리 겹치면 나중 것(후기 적은 쪽)은 이름을 빼고 그림. 상자 크기는 글자 수로 어림
+  const boxes = [];
+  const fits = (x, y, w, h) => {
+    if (boxes.some(o => x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h)) return false;
+    boxes.push({ x, y, w, h });
+    return true;
+  };
+  tagged
+    .filter(({ c }) => b.contains([c.lat, c.lng]) && (names || c.review_count))
+    .sort((x, y) => (y.pin - x.pin) || (y.c.review_count || 0) - (x.c.review_count || 0))
+    .slice(0, MAX_TAGS)
+    .forEach(({ c, pin }) => {
+      const r = c.review_count ? `<b>★${Number(c.avg_rating).toFixed(1)}</b>` : '';
+      const p = map.latLngToContainerPoint([c.lat, c.lng]);
+      const w = Math.min(96, c.name.length * 11 + 8) + (pin && r ? 36 : 0);
+      const n = names && fits(p.x - w / 2, p.y + (pin ? 5 : 11), w, 16) ? `<em>${esc(c.name)}</em>` : '';
+      if (!r && !n) return;
+      L.marker([c.lat, c.lng], {
+        pane: 'tagPane', keyboard: false,
+        icon: L.divIcon({ className: `ctag${pin ? ' on-pin' : ''}`, iconSize: null, html: pin ? `<span>${r}${n}</span>` : r + n })
+      }).on('click', () => setTimeout(() => openCafe(c.id))).addTo(tagLayer);
+    });
 }
 
