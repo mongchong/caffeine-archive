@@ -236,16 +236,18 @@ window.Lists = (() => {
       <div class="w-body">
         <ul class="picks">${rows}</ul>
         <div class="new-list">
-          <input id="new-list" maxlength="${MAX_NAME}" placeholder="새 그룹 이름 (예: 성수 투어)" autocomplete="off">
-          <button type="button" data-list-act="create">만들기</button>
+          <input id="new-list" maxlength="${MAX_NAME}" placeholder="+ 새 그룹 이름 (예: 성수 투어)" autocomplete="off" enterkeyhint="done">
         </div>
         <p class="w-hint">카공·느좋 그룹은 후기에서 고르면 자동으로 담겨요.</p>
         <p class="w-err" hidden></p>
       </div>
-      <footer class="w-foot">
-        <button type="button" class="w-send" data-act="close">다 됐어요</button>
-      </footer>`;
+      <footer class="w-foot">${footHTML()}</footer>`;
   }
+
+  // 아래 버튼은 하나만: 새 그룹 이름을 쓰는 중이면 "만들고 담기", 아니면 "다 됐어요"(닫기)
+  const footHTML = (typing = false) => typing
+    ? '<button type="button" class="w-send" data-list-act="create">만들고 담기</button>'
+    : '<button type="button" class="w-send" data-act="close">다 됐어요</button>';
 
   // heartFirst: ♥ 버튼으로 열었을 때, 아직 ♥·직접 만든 그룹 어디에도 없으면 ♥ 그룹에 먼저 담음
   async function openPicker(cafe, onChange, { heartFirst = false } = {}) {
@@ -342,11 +344,18 @@ window.Lists = (() => {
     }
   });
 
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'new-list') return;
+    const typing = !!e.target.value.trim();
+    const foot = $('#panel .w-foot');
+    if (foot && typing !== !!foot.querySelector('[data-list-act]')) foot.innerHTML = footHTML(typing);
+  });
+
+  // 엔터(한글 조합 중이 아닐 때)도 만들고 담기
   document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.id === 'new-list') {
-      e.preventDefault();
-      $('#panel [data-list-act="create"]')?.click();
-    }
+    if (e.key !== 'Enter' || e.target.id !== 'new-list' || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    $('#panel [data-list-act="create"]')?.click();
   });
 
   return { live: LIVE, BASE_COLORS, palette, addColor, colorOf, setColor, label, syncFromReview, mine, create, rename, remove, add, drop, share, unshare, shared, linkTo, sendLink, openPicker, toggleHeart };
