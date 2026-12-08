@@ -163,6 +163,22 @@ body:not([data-sheet="peek"]) .handle small { display: none; }
   list-style: none;
 }
 .list li { border-bottom: 1px dashed #b9ad9c; }
+/* 목록을 좀 내리면 오른쪽 아래에 뜨는 맨 위로 버튼 */
+.to-top {
+  position: absolute;
+  right: 15px;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 1;
+  padding: 8px 13px 9px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(2deg);
+  font-weight: 700;
+  font-size: 13px;
+}
+.to-top:active { transform: translate(2px, 2px) rotate(2deg); box-shadow: 1px 1px 0 var(--ink); }
+.to-top[hidden], body[data-sheet="peek"] .to-top { display: none; }
 .item { display: block; width: 100%; padding: 13px 17px 15px 19px; text-align: left; }
 .item:active { background: var(--paper-2); }
 .item strong { display: block; margin: 5px 0 1px; font-size: calc(17px * var(--fs)); letter-spacing: -.02em; }
