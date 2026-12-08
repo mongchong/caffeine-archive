@@ -85,6 +85,42 @@
   transform: translate(-50%, calc(-100% - 9px)) scale(1.2) rotate(-3deg);
 }
 
+/* 내 위치 */
+.me-loc { width: 0; height: 0; }
+.me-loc i {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  border: 4px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.me-loc i::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  animation: me-pulse 1.8s ease-out infinite;
+}
+.me-loc b {
+  position: absolute;
+  left: 9px;
+  top: -29px;
+  padding: 1px 5px 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: rotate(-5deg);
+}
+@keyframes me-pulse { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .me-loc i::before { animation: none; opacity: .35; } }
+
 .stn span {
   position: absolute;
   padding: 1px 5px 2px;
