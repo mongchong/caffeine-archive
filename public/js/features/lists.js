@@ -176,18 +176,21 @@ window.Lists = (() => {
     return data;
   }
 
-  // 데모에서만: 후기의 카공·느좋 선택을 기본 그룹에 반영 (Supabase는 DB 트리거가 함)
-  function syncFromReview(cafeId, before, after) {
-    if (LIVE) return;
-    const a = demo.all();
-    ['study', 'mood'].forEach(k => {   // 하트는 후기와 상관없음
-      const had = before.includes(k), has = after.includes(k);
-      if (had === has) return;
-      const l = a.find(x => x.kind === k);
-      if (!l) return;
-      l.items = has ? [cafeId, ...l.items.filter(x => x !== cafeId)] : l.items.filter(x => x !== cafeId);
-    });
-    demo.save(a);
+  // 후기의 카공·느좋 선택을 기본 그룹에 반영 (하트는 후기와 상관없음)
+  // 고른 건 담고, 고치면서 뺀 건 그룹에서도 뺌. DB 트리거도 같은 일을 하지만
+  // 트리거는 실패해도 조용히 넘어가서, 여기서 직접 하고 결과를 확인함. 못 하면 에러를 던짐
+  async function syncFromReview(cafeId, before, after) {
+    const todo = ['study', 'mood']
+      .map(k => ({ k, had: before.includes(k), has: after.includes(k) }))
+      .filter(t => t.has || t.had);
+    if (!todo.length) return;
+    const lists = await mine();
+    for (const t of todo) {
+      const l = lists.find(x => x.kind === t.k);
+      if (!l) throw new Error(`기본 그룹(${t.k})이 없어요`);
+      if (t.has) await add(l.id, cafeId);
+      else await drop(l.id, cafeId);
+    }
   }
 
   // ---------- 링크 ----------

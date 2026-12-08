@@ -231,7 +231,8 @@ begin
     foreach k in array array['study', 'mood'] loop
       has := k = any (coalesce(new.good_for, '{}'));
       had := tg_op = 'UPDATE' and k = any (coalesce(old.good_for, '{}'));
-      continue when has = had;
+      -- 고른 건 바뀌지 않았어도 다시 담음 (트리거 생기기 전에 쓴 후기도 고치면 담기게)
+      continue when not has and not had;
       select id into lid from public.lists where user_id = new.user_id and kind = k;
       continue when lid is null;
       if has then
