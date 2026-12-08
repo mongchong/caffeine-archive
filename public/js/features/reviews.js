@@ -215,7 +215,6 @@ window.Reviews = (() => {
       const rec = { ...row, cafe_id: cafeId, user_id: 'demo', id: prev?.id || Date.now(), created_at: prev?.created_at || now, updated_at: now };
       if (i >= 0) all[i] = rec; else all.push(rec);
       ls.set(KEY.reviews, all);
-      window.Lists?.syncFromReview(cafeId, prev?.good_for || [], row.good_for || []);
       return;
     }
     const { error } = await sb.from('reviews')
@@ -314,6 +313,7 @@ window.Reviews = (() => {
   let onDone = null;
   let afterProfile = null;
   let draft = {};
+  let before = [];      // 고치기 전 후기의 카공·느좋 (그룹에서 뺄 때 씀)
   let pDraft = {};
 
   function show(html, name) {
@@ -410,6 +410,7 @@ window.Reviews = (() => {
   async function showForm(cafe) {
     current = cafe;
     const existing = await mine(cafe.id).catch(() => null);
+    before = existing?.good_for || [];
     draft = { rating: existing?.rating || 0, body: existing?.body || '' };
     QS.forEach(q => { draft[q.k] = existing?.[q.k] ?? (q.multi ? [] : null); });
 
@@ -595,10 +596,16 @@ window.Reviews = (() => {
       b.disabled = true;
       b.textContent = '올리는 중';
       try {
-        await save(current.id, row);
-        close();
+        const cafeId = current.id;
+        await save(cafeId, row);
+        // 카공·느좋 그룹에 담기. 실제로 담겼을 때만 담았다고 알림
         const names = (row.good_for || []).map(k => k === 'study' ? '카공' : '느좋');
-        toast(names.length ? `후기 올렸어요. ${names.join('·')} 그룹에도 담았어요` : '후기 올렸어요. 고마워요');
+        const synced = await Promise.resolve(window.Lists?.syncFromReview(cafeId, before, row.good_for || []))
+          .then(() => true, err => { console.error(err); return false; });
+        close();
+        toast(!names.length ? '후기 올렸어요. 고마워요'
+          : synced ? `후기 올렸어요. ${names.join('·')} 그룹에도 담았어요`
+          : `후기는 올렸어요. 그런데 ${names.join('·')} 그룹엔 못 담았어요`);
         onDone?.();
       } catch (err) {
         console.error(err);
