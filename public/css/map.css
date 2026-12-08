@@ -130,9 +130,9 @@
   font-weight: 700;
   line-height: 1;
 }
-.ctag b { left: 10px; top: -7px; padding: 1px 3px 2px; background: var(--paper); color: var(--mood); border: 1px solid var(--ink); }
+.ctag b { left: 9px; top: -7px; padding: 1px 3px 2px; background: var(--paper); color: var(--mood); border: 1px solid var(--ink); }
 .ctag em {
-  top: 11px;
+  top: 9px;
   max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;

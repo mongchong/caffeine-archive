@@ -29,6 +29,6 @@ const pinLayer = L.layerGroup().addTo(map);
 // 확대했을 때 카페 옆 별점·이름표. 점(캔버스)보다 위, 핀보다 아래
 map.createPane('tagPane').style.zIndex = 550;
 const tagLayer = L.layerGroup().addTo(map);
-const dotRenderer = L.canvas({ padding: 0.3 });
+const dotRenderer = L.canvas({ padding: 0.3, tolerance: 8 });   // 점이 작아도 손가락으로 눌리게
 let me = null;
 
