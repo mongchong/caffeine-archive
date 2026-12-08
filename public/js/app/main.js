@@ -70,6 +70,7 @@ $('#chip-list').addEventListener('click', e => {
 $('#hint').addEventListener('click', () => map.flyTo(map.getCenter(), DOT_ZOOM, { duration: .5 }));
 
 $('#list').addEventListener('click', e => {
+  if (e.target.closest('[data-more]')) return showMoreList();
   const g = e.target.closest('[data-g]');
   if (g) return onGroupAction(g.dataset.g);
   const b = e.target.closest('.item');

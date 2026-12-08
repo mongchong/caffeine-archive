@@ -43,13 +43,23 @@ function itemHTML(c) {
   </button></li>`;
 }
 
+// 목록은 LIST_MAX곳씩 보여 주고 "더 보기"로 이어서. 보는 목록이 바뀌면 처음 개수로
+let listShown = LIST_MAX, listKey = '';
+function showMoreList() {
+  listShown += LIST_MAX;
+  renderList();
+}
+
 function renderList() {
   const { title, rows, keepOrder } = listCafes();
   const sorted = keepOrder ? rows : sortRows(rows);
   $('#count').textContent = `${title} ${rows.length}${rows.length >= 500 ? '+' : ''}곳`;
 
-  let html = sorted.slice(0, LIST_MAX).map(itemHTML).join('');
-  if (rows.length > LIST_MAX) html += `<li class="more">나머지 ${rows.length - LIST_MAX}곳은 지도에서 콕 눌러 보세요</li>`;
+  const key = `${title}|${rows.length}`;
+  if (key !== listKey) { listKey = key; listShown = LIST_MAX; }
+  let html = sorted.slice(0, listShown).map(itemHTML).join('');
+  const rest = rows.length - listShown;
+  if (rest > 0) html += `<li class="more"><button type="button" class="more-btn" data-more>${Math.min(rest, LIST_MAX)}곳 더 보기 <small>남은 ${rest}곳</small></button></li>`;
   if (!rows.length && groupView()) {
     html = '<li class="empty">아직 비어 있어요. 카페를 열고 ♥︎를 눌러 담아 보세요.</li>';
   } else if (!rows.length) {
