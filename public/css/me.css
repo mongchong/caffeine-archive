@@ -60,6 +60,8 @@
   cursor: pointer;
 }
 .sw.on { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+.new-pal { display: flex; flex-wrap: wrap; gap: 9px 8px; padding: 9px 0 13px 2px; border-bottom: 0 !important; }
+.new-pal .sw { width: 26px; height: 26px; }
 .sw.add { background: var(--paper); border-style: dashed; font-size: calc(19px * var(--fs)); font-weight: 700; line-height: 1; color: var(--ink); }
 .sw.add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .groups li:last-child { border-bottom: 0; }
