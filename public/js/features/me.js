@@ -9,7 +9,16 @@ window.Me = (() => {
   let painting = null;   // 색 고르는 중인 그룹 id
   let newColor = null;   // 새로 만들 그룹 색
 
-  // 색 점을 누르면 그 줄 아래에 팔레트. 맨 끝 +는 직접 색 고르기
+  // 색 점이나 "고치기"를 누르면 그 줄 아래에 고치는 칸: 이름(직접 만든 그룹만) + 색 팔레트
+  function editHTML(l) {
+    const name = l.kind ? '' : `<div class="gedit-name">
+        <input id="me-rename" maxlength="20" value="${esc(l.name)}" aria-label="그룹 이름" autocomplete="off" enterkeyhint="done">
+        <button type="button" data-me="rename" data-id="${esc(l.id)}">이름 바꾸기</button>
+      </div>`;
+    return `<div class="gedit">${name}${paletteHTML(l)}</div>`;
+  }
+
+  // 맨 끝 +는 직접 색 고르기
   function paletteHTML(l) {
     const swatches = Lists.palette(lists).map(c =>
       `<button type="button" class="sw${c === l.color ? ' on' : ''}" style="--c:${esc(c)}" data-me="pick" data-id="${esc(l.id)}" data-color="${esc(c)}" aria-label="색 ${esc(c)}"></button>`).join('');
@@ -21,14 +30,15 @@ window.Me = (() => {
   function groupRow(l) {
     const open = painting === l.id;
     return `<li${open ? ' class="painting"' : ''}><div class="grow" style="--g:${esc(l.color)}">
-      <button type="button" class="gdot" data-me="color" data-id="${esc(l.id)}" aria-label="${esc(Lists.label(l))} 색 바꾸기" aria-expanded="${open}"></button>
+      <button type="button" class="gdot" data-me="color" data-id="${esc(l.id)}" aria-label="${esc(Lists.label(l))} ${l.kind ? '색' : '이름·색'} 바꾸기" aria-expanded="${open}"></button>
       <button type="button" class="gopen" data-me="group" data-id="${esc(l.id)}">
         <b class="gname${l.kind === 'heart' ? ' heart' : ''}">${esc(Lists.label(l))}</b>
         ${l.share_id ? '<em class="live">공유 중</em>' : ''}
         <span>${l.items.length}곳</span><i aria-hidden="true">›</i>
       </button>
+      <button type="button" class="gfix" data-me="color" data-id="${esc(l.id)}" aria-expanded="${open}">${open ? '닫기' : '고치기'}</button>
       ${l.kind ? '' : `<button type="button" class="gdel" data-me="del" data-id="${esc(l.id)}" aria-label="${esc(l.name)} 그룹 지우기">×</button>`}
-    </div>${open ? paletteHTML(l) : ''}</li>`;
+    </div>${open ? editHTML(l) : ''}</li>`;
   }
 
   function repaint() {
@@ -177,6 +187,26 @@ window.Me = (() => {
       return repaint();
     }
     if (act === 'pick') return paint(b.dataset.id, b.dataset.color);
+    if (act === 'rename') {
+      const l = lists.find(x => x.id === b.dataset.id);
+      const name = $('#me-rename')?.value.trim();
+      if (!l || l.kind) return;
+      if (!name) return $('#me-rename').focus();
+      if (name === l.name) { painting = null; return repaint(); }
+      b.disabled = true;
+      try {
+        await Lists.rename(l.id, name);
+        l.name = name;
+        painting = null;
+        repaint();
+        App.refreshMyLists();
+        return Reviews.toast(`"${name}"(으)로 바꿨어요`);
+      } catch (err) {
+        console.error(err);
+        b.disabled = false;
+        return Reviews.toast('이름을 못 바꿨어요. 잠시 뒤 다시 해 주세요');
+      }
+    }
     if (act === 'newc') {   // 새 그룹 색: 다시 그리면 쓰던 이름이 지워지니 표시만 바꿈
       newColor = b.dataset.color;
       b.parentElement.querySelectorAll('.sw').forEach(x => {
@@ -239,9 +269,11 @@ window.Me = (() => {
 
   // 입력칸에서 엔터(한글 조합 중이 아닐 때)도 만들기
   document.addEventListener('keydown', e => {
-    if (e.target.id !== 'me-new' || e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    const act = { 'me-new': 'new', 'me-rename': 'rename' }[e.target.id];
+    if (!act) return;
     e.preventDefault();
-    $('#panel [data-me="new"]')?.click();
+    $(`#panel [data-me="${act}"]`)?.click();
   });
 
   document.addEventListener('change', e => {
