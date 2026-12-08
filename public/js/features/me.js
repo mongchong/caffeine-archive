@@ -96,6 +96,7 @@ window.Me = (() => {
             `<button type="button" role="radio" class="sw${c === newColor ? ' on' : ''}" style="--c:${esc(c)}" data-me="newc" data-color="${esc(c)}" aria-checked="${c === newColor}" aria-label="색 ${esc(c)}"></button>`).join('')}</li>
         </ul>
         <ul class="menu">
+          <li><button type="button" data-me="about" data-from="home">카페인 아카이브는요<i aria-hidden="true">›</i></button></li>
           <li><button type="button" data-me="settings">설정<i aria-hidden="true">›</i></button></li>
         </ul>
       </div>`;
@@ -145,6 +146,7 @@ window.Me = (() => {
         </ul>` : ''}
         <p class="w-group">안내</p>
         <ul class="menu">
+          <li><button type="button" data-me="about" data-from="settings">카페인 아카이브는요<i aria-hidden="true">›</i></button></li>
           <li><a class="menu-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침<i aria-hidden="true">›</i></a></li>
         </ul>
       </div>`;
@@ -152,6 +154,48 @@ window.Me = (() => {
 
   function settings() {
     Reviews.show(settingsHTML(), 'settings');
+  }
+
+  // ---------- 앱 소개 ----------
+  // 왜 만들었는지. README 소개글을 짧게 줄인 것 (README를 고치면 같이 보기)
+  function aboutHTML(from) {
+    const member = !!Reviews.me().profile;
+    return `
+      <header class="w-head has-back">
+        <button type="button" class="w-back" data-me="${from === 'settings' ? 'settings' : 'home'}" aria-label="뒤로">‹</button>
+        <button type="button" class="w-x" data-act="close" aria-label="닫기">×</button>
+        <small>${member && from !== 'settings' ? '내 프로필' : '설정'}</small>
+        <h2>카페인 아카이브는요</h2>
+      </header>
+      <div class="w-body about">
+        <p class="about-lead">작업하기 좋은 카페, 분위기 좋은 카페 하나 찾으려다 지도 앱 리뷰랑 블로그를 한참 뒤진 적 있죠?
+          그럴 때 바로 꺼내 보려고 만든 지도예요.</p>
+
+        <div class="about-pair">
+          <p><i class="tag tag-study">카공</i>공부하거나 작업하기 좋은 곳</p>
+          <p><i class="tag tag-mood">느좋</i>느낌 좋은 곳, 분위기 좋은 곳</p>
+        </div>
+
+        <p class="w-group">후기로 쌓이는 지도</p>
+        <p>서울 카페 약 2만 2천 곳을 다 올려 뒀어요. 카공·느좋 표시는 누가 정해 주는 게 아니라
+          다녀온 사람들이 후기에서 고른 게 모여서 붙어요. 후기가 쌓일수록 지도가 똑똑해져요.</p>
+
+        <p class="w-group">길찾기 앱은 아니에요</p>
+        <p>길 찾기는 카카오맵·네이버 지도가 더 잘해요. 여기선 콘센트가 넉넉한지, 몇 시까지 하는지,
+          오래 있어도 눈치 안 보이는지처럼 <b>가 본 사람만 아는 것</b>을 모아요.</p>
+
+        <p class="w-group">같이 채워 주세요</p>
+        <p>대부분 카페는 아직 후기가 비어 있어요. 다녀온 곳에 별점 하나만 남겨 줘도 큰 도움이 돼요.
+          공공데이터로 만들어서 새로 연 곳은 빠져 있거나, 문 닫은 곳이 남아 있을 수 있어요.</p>
+
+        <p class="w-group">익명이에요</p>
+        <p>카카오로 로그인하지만 카카오 이름·사진·이메일은 저장하지 않아요.
+          후기엔 여기서만 쓰는 닉네임과 동물 그림만 붙어요.
+          <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></p>
+
+        <p class="about-src">카페: 공공데이터포털 소상공인시장진흥공단 상가(상권)정보 서울 (2026년 9월) ·
+          역: 서울 열린데이터광장 역사마스터 정보 · 지도: OpenStreetMap, CARTO</p>
+      </div>`;
   }
 
   async function open() {
@@ -176,6 +220,7 @@ window.Me = (() => {
     }
     if (act === 'edit') return Reviews.editProfile(open);
     if (act === 'settings') return settings();
+    if (act === 'about') return Reviews.show(aboutHTML(b.dataset.from), 'about');
     if (act === 'home') return open();
     if (act === 'fs') {
       setFs(b.dataset.v);
