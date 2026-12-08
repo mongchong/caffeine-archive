@@ -76,18 +76,16 @@ function pinIcon(c, on, color) {
   return L.divIcon({ className: `pin pin-${k}${on ? ' is-on' : ''}${mine}`, iconSize: null, html: `<b${style}>${esc(label)}</b>` });
 }
 
-// 분류 안 된 카페 점: 속이 찬 작은 점에 종이색 테두리 (빈 동그라미가 몰리면 보기 불편해서)
-// 커피색 = 아직 후기 없음, 잉크색 = 후기 있음, 노랑 = 내가 후기 씀. 줌 15엔 작게, 17부터 조금 크게
+// 분류 안 된 카페 점: 테두리 없는 연한 점 (진한 동그라미가 몰리면 눈이 불편해서)
+// 연한 라떼색 = 아직 후기 없음, 진한 커피색 = 후기 있음, 노랑 = 내가 후기 씀. 줌 15엔 작게, 17부터 조금 크게
 function dotStyle(c, grow) {
   const mine = state.reviewed.has(c.id);
   const has = c.review_count > 0;
-  const r = (mine ? 6.5 : has ? 5.5 : 4.5) + grow;
   return {
-    radius: r,
-    weight: mine ? 2 : 1.5,
-    color: mine ? '#211a15' : '#fffaf0',
-    fillColor: mine ? '#f2c230' : has ? '#211a15' : '#8a5a3b',
-    fillOpacity: 1
+    radius: (mine ? 6.5 : has ? 5.5 : 4.5) + grow,
+    stroke: false,
+    fillColor: mine ? '#e8a913' : has ? '#8a5a3b' : '#c9a98a',
+    fillOpacity: mine || has ? 0.95 : 0.8
   };
 }
 
