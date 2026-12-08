@@ -121,6 +121,31 @@
 @keyframes me-pulse { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .me-loc i::before { animation: none; opacity: .35; } }
 
+/* 확대했을 때 카페 옆 별점(오른쪽)과 이름(밑) */
+.ctag { width: 0; height: 0; }
+.ctag b, .ctag em {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ctag b { left: 10px; top: -7px; padding: 1px 3px 2px; background: var(--paper); color: var(--mood); border: 1px solid var(--ink); }
+.ctag em {
+  top: 11px;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  padding: 1px 3px 2px;
+  font-style: normal;
+  color: var(--ink);
+  background: rgba(236, 229, 216, .88);
+}
+/* 핀은 위로 솟아 있고 폭이 제각각이라, 별점·이름을 핀 밑에 한 줄로 */
+.ctag.on-pin span { position: absolute; top: 5px; display: flex; gap: 3px; transform: translateX(-50%); }
+.ctag.on-pin b, .ctag.on-pin em { position: static; transform: none; }
+
 .stn span {
   position: absolute;
   padding: 1px 5px 2px;

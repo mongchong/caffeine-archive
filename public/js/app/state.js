@@ -13,6 +13,8 @@ const LINE_COLORS = {
 
 const DOT_ZOOM = 15;      // 이만큼 당겨야 분류 안 된 카페까지 다 보임
 const LABEL_ZOOM = 14;    // 역 이름표가 보이기 시작하는 줌
+const RATING_ZOOM = 16;   // 카페 옆에 후기 별점이 보이기 시작하는 줌
+const NAME_ZOOM = 17;     // 카페 이름까지 보이기 시작하는 줌
 const LIST_MAX = 60;
 
 const state = {
