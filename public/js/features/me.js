@@ -5,6 +5,7 @@ window.Me = (() => {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   let lists = [];
+  let reviewed = 0;     // 후기 쓴 카페 수
   let painting = null;   // 색 고르는 중인 그룹 id
 
   // 색 점을 누르면 그 줄 아래에 팔레트. 맨 끝 +는 직접 색 고르기
@@ -63,8 +64,19 @@ window.Me = (() => {
           <button type="button" class="who-edit" data-me="edit">바꾸기</button></div>
       </header>
       <div class="w-body">
-        <p class="w-group">내 그룹</p>
-        <ul class="groups">${lists.map(groupRow).join('')}
+        <p class="w-group">내 후기</p>
+        <ul class="groups">
+          <li><div class="grow" style="--g:#f2c230">
+            <span class="gdot gstar" aria-hidden="true">★</span>
+            <button type="button" class="gopen" data-me="group" data-id="${App.REVIEWS_GROUP}">
+              <b class="gname">후기 쓴 카페</b><span>${reviewed}곳</span><i aria-hidden="true">›</i>
+            </button>
+          </div></li>
+        </ul>
+        <p class="w-group">기본 그룹</p>
+        <ul class="groups">${lists.filter(l => l.kind).map(groupRow).join('')}</ul>
+        <p class="w-group">내가 만든 그룹</p>
+        <ul class="groups">${lists.filter(l => !l.kind).map(groupRow).join('')}
           <li class="new-row">
             <input id="me-new" maxlength="20" placeholder="새 그룹 이름 (예: 성수 투어)" autocomplete="off" enterkeyhint="done">
             <button type="button" data-me="new">+ 만들기</button>
@@ -132,7 +144,9 @@ window.Me = (() => {
   async function open() {
     if (!Reviews.me().profile) return Reviews.openAccount();
     painting = null;
-    try { lists = await Lists.mine(); } catch (e) { console.error(e); lists = []; }
+    const [l, r] = await Promise.allSettled([Lists.mine(), Reviews.reviewedIds()]);
+    lists = l.status === 'fulfilled' ? l.value : (console.error(l.reason), []);
+    reviewed = r.status === 'fulfilled' ? r.value.length : 0;
     Reviews.show(homeHTML(), 'me');
   }
 

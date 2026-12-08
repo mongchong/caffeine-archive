@@ -58,7 +58,10 @@ function paintHeart() {
   b.setAttribute('aria-label', on ? '♥︎에 담겨 있어요' : '♥︎에 담기');
   b.textContent = on ? '♥\uFE0E' : '♡\uFE0E';
 }
-const currentList = () => state.myLists.find(l => l.id === state.group);
+// "내 후기": 내가 후기 쓴 카페를 그룹처럼 보여 주는 자동 목록. 이름 바꾸기·공유·지우기 없음
+const REVIEWS_GROUP = 'my-reviews';
+const reviewsList = () => ({ id: REVIEWS_GROUP, name: '내 후기', kind: 'reviews', color: '#f2c230', items: [...state.reviewed] });
+const currentList = () => state.group === REVIEWS_GROUP ? reviewsList() : state.myLists.find(l => l.id === state.group);
 
 // 그룹을 보고 있을 때(내 그룹이거나 링크로 받은 그룹)는 그 카페들만 지도와 목록에
 function groupView() {

@@ -61,7 +61,9 @@ function renderList() {
   const rest = rows.length - listShown;
   if (rest > 0) html += `<li class="more"><button type="button" class="more-btn" data-more>${Math.min(rest, LIST_MAX)}곳 더 보기 <small>남은 ${rest}곳</small></button></li>`;
   if (!rows.length && groupView()) {
-    html = '<li class="empty">아직 비어 있어요. 카페를 열고 ♥︎를 눌러 담아 보세요.</li>';
+    html = groupView().list?.kind === 'reviews'
+      ? '<li class="empty">아직 쓴 후기가 없어요. 가 본 카페를 열고 후기를 남겨 보세요.</li>'
+      : '<li class="empty">아직 비어 있어요. 카페를 열고 ♥︎를 눌러 담아 보세요.</li>';
   } else if (!rows.length) {
     html = state.results
       ? '<li class="empty">그런 이름의 카페는 못 찾았어요.</li>'
@@ -105,7 +107,7 @@ function renderChips() {
       return;
     }
     const l = g.list;
-    box.innerHTML = `<button type="button" class="chip chip-back" data-g="close-group"${l?.color ? ` style="--g:${esc(l.color)}"` : ''}>‹ ${esc(g.title)}</button>` + (l ? `
+    box.innerHTML = `<button type="button" class="chip chip-back" data-g="close-group"${l?.color ? ` style="--g:${esc(l.color)}"` : ''}>‹ ${esc(g.title)}</button>` + (l && l.kind !== 'reviews' ? `
       <button type="button" class="chip chip-act" data-g="share">${l.share_id ? '링크 다시 보내기' : '링크 공유'}</button>
       ${l.share_id ? '<button type="button" class="chip chip-ghost" data-g="unshare">공유 끄기</button>' : ''}
       ${l.kind ? '' : '<button type="button" class="chip chip-ghost" data-g="rename">이름 바꾸기</button><button type="button" class="chip chip-ghost danger" data-g="delete">지우기</button>'}` : '');

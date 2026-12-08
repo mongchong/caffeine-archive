@@ -2,7 +2,7 @@
 
 // 내 프로필에서 그룹을 고르면 지도에 그 그룹 카페만
 async function openGroup(id, { fit = true, sheet = true } = {}) {
-  await refreshMyLists();
+  await (id === REVIEWS_GROUP ? refreshReviewed() : refreshMyLists());
   state.group = id;
   state.shared = null;
   state.results = null;

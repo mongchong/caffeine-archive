@@ -192,8 +192,9 @@ window.Reviews = (() => {
   async function reviewedIds() {
     await inited;
     if (!user) return [];
-    if (!LIVE) return ls.get(KEY.reviews, []).filter(r => r.user_id === 'demo').map(r => r.cafe_id);
-    const { data, error } = await sb.from('reviews').select('cafe_id').eq('user_id', user.id).limit(5000);
+    if (!LIVE) return ls.get(KEY.reviews, []).filter(r => r.user_id === 'demo').map(r => r.cafe_id).reverse();
+    const { data, error } = await sb.from('reviews').select('cafe_id').eq('user_id', user.id)
+      .order('updated_at', { ascending: false }).limit(5000);   // 최근에 쓴(고친) 후기부터
     if (error) throw error;
     return data.map(r => r.cafe_id);
   }
