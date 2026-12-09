@@ -90,6 +90,7 @@ create table if not exists public.reviews (
   close_at    smallint check (close_at between 1 and 5),
   dessert     smallint check (dessert between 0 and 3),
   roasting    boolean,
+  price       smallint check (price between 1 and 3),   -- 1 저가 · 2 무난 · 3 고가
   quirk       smallint check (quirk between 1 and 3),
   styles      text[] not null default '{}' check (
                 cardinality(styles) <= 2 and
@@ -101,6 +102,11 @@ create table if not exists public.reviews (
 );
 
 create index if not exists reviews_cafe_idx on public.reviews (cafe_id, created_at desc);
+
+-- 나중에 생긴 항목: 이미 만들어진 표에도 열을 붙임
+alter table public.reviews add column if not exists price smallint;
+alter table public.reviews drop constraint if exists reviews_price_check;
+alter table public.reviews add constraint reviews_price_check check (price between 1 and 3);
 
 alter table public.reviews enable row level security;
 
@@ -124,7 +130,7 @@ drop view if exists public.reviews_public;
 create view public.reviews_public as
   select r.id, r.cafe_id, r.created_at, r.rating,
          r.good_for, r.seats, r.noise, r.outlets, r.time_limit, r.close_at,
-         r.dessert, r.roasting, r.quirk, r.styles, r.body,
+         r.dessert, r.roasting, r.price, r.quirk, r.styles, r.body,
          p.nickname, p.mark
   from public.reviews r
   join public.profiles p on p.id = r.user_id;

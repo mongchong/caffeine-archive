@@ -27,6 +27,7 @@ window.Reviews = (() => {
     { group: '메뉴' },
     { k: 'dessert', label: '디저트 종류', opts: [[0, '없어요'], [1, '1–3개'], [2, '4–9개'], [3, '10개 이상']] },
     { k: 'roasting', label: '원두 로스팅', opts: [[true, '직접 볶아요'], [false, '아니에요']] },
+    { k: 'price', label: '가격', opts: [[1, '저가'], [2, '무난'], [3, '고가']] },
     { group: '분위기' },
     { k: 'quirk', label: '개성', opts: [[1, '무난해요'], [2, '개성 있어요'], [3, '여긴 진짜 특이해요']] },
     { k: 'styles', label: '추구미', multi: 2, note: '2개까지', opts: STYLES }
@@ -218,8 +219,14 @@ window.Reviews = (() => {
       ls.set(KEY.reviews, all);
       return;
     }
-    const { error } = await sb.from('reviews')
-      .upsert({ ...row, cafe_id: cafeId, user_id: user.id, updated_at: now }, { onConflict: 'cafe_id,user_id' });
+    const put = r => sb.from('reviews')
+      .upsert({ ...r, cafe_id: cafeId, user_id: user.id, updated_at: now }, { onConflict: 'cafe_id,user_id' });
+    let { error } = await put(row);
+    // schema.sql을 아직 새로 안 돌려서 가격(price) 열이 없으면 가격만 빼고 저장
+    if (error && /price/.test(error.message || '') && (error.code === 'PGRST204' || error.code === '42703')) {
+      const { price, ...rest } = row;
+      ({ error } = await put(rest));
+    }
     if (error) throw error;
   }
 
