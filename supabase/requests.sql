@@ -58,10 +58,11 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  lim int := case when new.kind = 'add' then 5 else 20 end;   -- if 조건 안에 case를 쓰면 plpgsql이 case의 then에서 조건이 끝난 줄 앎
 begin
   if (select count(*) from public.cafe_requests
-      where user_id = new.user_id and status = 'pending' and (kind = 'add') = (new.kind = 'add'))
-     >= case when new.kind = 'add' then 5 else 20 end then
+      where user_id = new.user_id and status = 'pending' and (kind = 'add') = (new.kind = 'add')) >= lim then
     raise exception 'too many requests';
   end if;
   return new;
@@ -251,6 +252,9 @@ as $$
 begin
   if not public.is_admin() then
     raise exception 'not admin';
+  end if;
+  if not exists (select 1 from public.reviews where id = p_review) then
+    raise exception 'no such review';   -- 대시보드에서 번호를 잘못 쳤을 때
   end if;
   if p_hide then
     insert into public.review_hidden (review_id, reason)

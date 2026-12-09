@@ -100,7 +100,11 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce((select is_admin from public.profiles where id = auth.uid()), false);
+  -- 비상 경로: Supabase 대시보드 SQL Editor처럼 DB 관리자 계정으로 직접 접속했을 때도 운영자로 봄
+  --   (사이트 로그인이 고장 나도 운영 함수를 그대로 쓰게. 방법은 docs/ops.md)
+  --   사이트·API 요청은 늘 authenticator 계정으로 접속해서 이 조건에 들 수 없음. 이 계정들은 원래 DB 전체 권한이 있어서 새로 생기는 권한도 없음
+  select session_user in ('postgres', 'supabase_admin')
+      or coalesce((select is_admin from public.profiles where id = auth.uid()), false);
 $$;
 
 -- 카공/느좋 직접 붙이기

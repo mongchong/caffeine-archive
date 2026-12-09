@@ -1,0 +1,8 @@
+{
+  "name": "caffeine-archive-sqltest",
+  "private": true,
+  "type": "module",
+  "description": "supabase/*.sql을 Supabase 비슷한 로컬 Postgres(PGlite)에서 실행하고 권한을 시험",
+  "scripts": { "test": "node run.mjs ../.." },
+  "dependencies": { "@electric-sql/pglite": "0.6.3" }
+}
