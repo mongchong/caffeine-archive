@@ -689,7 +689,8 @@ window.Reviews = (() => {
       p.querySelectorAll(`.opt[data-k="${k}"]`).forEach(x => {
         const xv = JSON.parse(x.dataset.v);
         const on = q.multi ? draft[k].includes(xv) : draft[k] === xv;
-        x.classList.toggle('on', on || (q.meter && draft[k] !== null && xv <= draft[k]));
+        // 두 번째 값은 꼭 true/false로: undefined면 toggle이 켜고 끄기를 뒤집어 버림
+        x.classList.toggle('on', !!(on || (q.meter && draft[k] !== null && xv <= draft[k])));
         x.setAttribute('aria-pressed', on);
       });
       if (q.meter) p.querySelector(`[data-word="${k}"]`).textContent = meterWord(q);
