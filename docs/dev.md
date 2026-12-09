@@ -46,7 +46,10 @@ docs/
   data.md           카페 데이터 넣고 갱신하는 법
 ```
 
-SQL은 `schema.sql` → `cafes.sql` → `lists.sql` 순서. 셋 다 여러 번 실행해도 안전함.
+SQL은 `schema.sql` → `cafes.sql` → `lists.sql` → `requests.sql` 순서. 모두 여러 번 실행해도 안전함.
+SQL을 고치면 Supabase에서 실행하기 전에 `cd tools/sqltest && npm install && npm test`로 로컬 Postgres(PGlite)에서 먼저 실행·권한 시험.
+사이트 로그인이 안 될 때 운영은 `docs/ops.md` (대시보드 SQL Editor).
+저장소가 공개라 문서·코드에 비밀값(service_role 키, DB 비밀번호, 카카오 Client Secret, 복구 코드)이나 운영자 닉네임을 적지 않음. 보안은 숨기는 게 아니라 DB 권한으로 지킴.
 
 ## 기술 선택
 

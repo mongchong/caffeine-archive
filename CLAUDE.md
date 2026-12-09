@@ -5,12 +5,12 @@
 ## 구조
 
 - 빌드 도구 없는 정적 사이트. 사이트 파일은 `public/`에 있고 이 폴더가 서빙 루트. Cloudflare Pages가 이 폴더로 배포(main 푸시 시 자동). GitHub Pages는 꺼 둠
-- `public/` 구성: `index.html`·`privacy.html`·`site.webmanifest`(루트) / `css/`(base·map·cafe·account·filters·me·doc·wide, index.html 로드 순서대로 이어 붙는 하나의 스타일) / `js/app/`(state·map·view·list·groups·search·cafe·session·main: 지도·필터·목록·상세, 전역 공유라 로드 순서 중요) / `js/features/`(`lists.js` 그룹, `me.js` 내 프로필, `reviews.js` 로그인·프로필·후기, `avatars.js`) / `js/data/cafes.js` 카페·역 읽기 / `js/config.js` / `assets/`(아이콘·og.png) / `data/cafes.json`
+- `public/` 구성: `index.html`·`privacy.html`·`site.webmanifest`(루트) / `css/`(base·map·cafe·account·filters·me·doc·wide, index.html 로드 순서대로 이어 붙는 하나의 스타일) / `js/app/`(state·map·view·list·groups·search·cafe·session·main: 지도·필터·목록·상세, 전역 공유라 로드 순서 중요) / `js/features/`(`lists.js` 그룹, `me.js` 내 프로필, `reviews.js` 로그인·프로필·후기, `requests.js` 카페 추가 요청·신고·운영자 알림, `avatars.js`) / `js/data/cafes.js` 카페·역 읽기 / `js/config.js` / `assets/`(아이콘·og.png) / `data/cafes.json`
 - README는 사용자에게 보여 주는 소개글(목적: 카공·느좋 정보를 같이 모으는 지도, 길찾기 앱 아님). 개발 메모는 `docs/dev.md`
 - 앱 안 소개 "카페인 아카이브는요"(`me.js` `aboutHTML`, 상단 로고 옆 ? 버튼과 설정의 안내 칸에서 열림)는 README를 짧게 줄인 것. README 소개를 바꾸면 같이 고치기
 - 카페와 역: Supabase `cafes`, `stations` 표 (서울 카페 공공데이터를 `tools/import_cafes.py`로 넣음). 공개 조회는 `cafes_public` 뷰. 자세한 건 `docs/data.md`
 - `public/data/cafes.json`은 config가 비어 있을 때 쓰는 데모 데이터
-- 후기·프로필: Supabase. 스키마는 `supabase/schema.sql` → `cafes.sql` → `lists.sql` 순서, 키는 `public/js/config.js` (비어 있으면 localStorage 데모 모드)
+- 후기·프로필: Supabase. 스키마는 `supabase/schema.sql` → `cafes.sql` → `lists.sql` → `requests.sql` 순서, 키는 `public/js/config.js` (비어 있으면 localStorage 데모 모드)
 - 카공/느좋: 운영자 지정(`admin_types`, `profiles.is_admin`) 또는 후기 자동 분류(뷰에서 계산)
 - 로그인: 카카오 OAuth(Supabase). 카카오 프로필 정보는 화면에 쓰지 않고 DB에도 남기지 않음. 공개 표시는 사이트 전용 닉네임 + 동물 표시 7종(`js/features/avatars.js`, mark 1–7, 예전 8은 고양이로)
 - 후기는 별점(rating)만 필수, 나머지는 전부 선택. 카페당 사용자당 1개(upsert)
@@ -18,6 +18,10 @@
 - 카페 후기 요약 맨 위 "글로 그린 사진" 한 줄(`pictureLine`): 넓이·층·자리 종류·빛·소음·태그 중 많이 고른 것
 - 그룹: 사용자별 카페 폴더. 기본 ♥(하트)·카공·느좋(이름 변경·삭제 불가) + 직접 만든 것. 카페 창의 ♥ 버튼: 아직 ♥·직접 만든 그룹 어디에도 없으면 ♥ 그룹에 바로 담고 담기 창(♥ + 직접 만든 그룹)을 띄움. ♥나 직접 만든 그룹 어디든 담겨 있으면 하트가 채워짐. 카공·느좋은 후기 체크로만(자동). 하트는 이모지 말고 글자 ♥︎(U+FE0E)로 표시. 기본 비공개, 공유하면 `?list=share_id` 링크로 누구나 열람(닉네임만 표시). 카페 하나는 `?cafe=id` 링크
 - 후기에서 카공·느좋을 고르면 내 기본 카공·느좋 그룹에 자동으로 담김(DB 트리거 `sync_review_lists`). 고치면서 빼면 그룹에서도 빠지고, 후기를 지워도 그룹은 그대로
+- 카페 추가 요청·이슈 신고(`js/features/requests.js`, `supabase/requests.sql`의 `cafe_requests`): 추가 요청은 검색 결과 없을 때·앱 소개에서, 지도 가운데 핀으로 위치 고르고 이름·메모(근처 50m 카페를 먼저 보여 줌). 신고는 카페 화면 맨 아래(문 닫았어요·카페가 아니에요·정보가 틀려요). 운영자(`is_admin`)만 상단 "알림"(기다리는 수 배지)에서 승인·거부: 추가 승인 → `cafes`에 `u-요청id`(source `request`, 가까운 역·도보 분 계산), 문 닫음·카페 아님 승인 → 숨김. 데모 모드에선 로그인하면 알림이 보임
+- 비상 운영: 사이트 로그인이 안 될 때 대시보드 SQL Editor에서 같은 운영 함수를 씀(`docs/ops.md`). `is_admin()`은 DB 관리자 계정 직접 접속(`session_user` postgres)도 운영자로 봄. 운영 함수를 바꾸면 ops.md도 같이
+- SQL 시험: `tools/sqltest`(`npm test`, PGlite)로 supabase/*.sql을 두 번씩 실행하고 권한 시험. SQL을 고치면 Supabase에서 돌리기 전에 먼저, 새 표·함수엔 시험 추가. 저장소가 공개라 비밀값·운영자 닉네임은 어디에도 적지 않기
+- 후기 신고: 카페 화면 후기마다 "신고"(내 후기엔 없음, DB도 막음) → 사유 5가지(`review_reports`). 운영자 알림함에 후기 하나당 한 줄로 모여 숨기기·그대로 두기. 숨김은 `reviews`의 칸이 아니라 따로 `review_hidden` 표(작성자가 자기 행을 고칠 수 있어서). `reviews_public`·`cafes_public` 통계에서 빠짐
 - 그룹의 카공·느좋은 개인 폴더일 뿐, 지도의 카공·느좋 분류에는 안 섞임
 - 그룹은 상단 토글이 아니라 내 프로필(`js/features/me.js`)에서 보고 고름. 프로필은 "내 후기 / 기본 그룹 / 내가 만든 그룹" 세 칸. "내 후기"는 후기 쓴 카페를 그룹처럼 여는 자동 목록(`REVIEWS_GROUP`, DB 표 없음, 이름 바꾸기·공유·지우기 없음). 그룹마다 색(`lists.color`, 기본 팔레트 10색 `PALETTE` + 사용자가 추가한 색은 그 기기 localStorage). 새 그룹은 만들 때 색을 고르고, 안 쓴 색이 먼저 골라져 있음(`nextColor`). 기본 그룹은 이름은 고정, 색은 변경 가능(트리거 `lists_guard`). 내 프로필 각 줄의 "고치기"로 이름(직접 만든 그룹만)·색을 바꿈. 직접 만든 그룹 지우기(내 프로필 ×, 그룹 화면 "지우기"): 비어 있으면 바로, 카페가 담겨 있으면 물어보고(`Lists.removeAsk`)
 - 화면: 목록 시트는 3단계(`body[data-sheet]` = peek/half/full). 로고 누르면 처음 화면. 카페 상세는 이름 옆 하트(담기)·공유 아이콘, 카카오맵 버튼이 앞

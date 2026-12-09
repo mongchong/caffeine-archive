@@ -170,8 +170,12 @@ window.Reviews = (() => {
   }
 
   // ---------- 후기 ----------
-  const demoRows = () => ls.get(KEY.reviews, []).map(r =>
-    r.user_id === 'demo' ? { ...r, nickname: profile?.nickname, mark: profile?.mark } : r);
+  // 데모: 운영자가 숨긴 후기(requests.js)는 실제 서비스의 reviews_public처럼 빼고 보여 줌
+  const demoRows = () => {
+    const hidden = ls.get('caffeine-demo-hidden-reviews', []);
+    return ls.get(KEY.reviews, []).filter(r => !hidden.includes(r.id)).map(r =>
+      r.user_id === 'demo' ? { ...r, nickname: profile?.nickname, mark: profile?.mark } : r);
+  };
 
   async function listFor(cafeId) {
     await ready;
@@ -299,7 +303,7 @@ window.Reviews = (() => {
     return parts2.length >= 2 ? parts2.join(' · ') : '';
   }
 
-  function summaryHTML(rows) {
+  function summaryHTML(rows, myId) {
     if (!rows.length) return '<p class="rv-none">아직 후기가 없어요. 다녀왔다면 첫 후기를 남겨 주세요.</p>';
 
     const avg = rows.reduce((a, r) => a + r.rating, 0) / rows.length;
@@ -346,7 +350,8 @@ window.Reviews = (() => {
     if (lines.length) h += `<dl class="rv-facts">${lines.join('')}</dl>`;
 
     h += `<ul class="rv-words">${rows.slice(0, 30).map(r => `<li>
-      <div class="rv-who">${mark(r.mark)}<b>${esc(r.nickname || '탈퇴한 사람')}</b><span class="rv-stars">${stars(r.rating)}</span><small>${when(r.created_at)}</small></div>
+      <div class="rv-who">${mark(r.mark)}<b>${esc(r.nickname || '탈퇴한 사람')}</b><span class="rv-stars">${stars(r.rating)}</span><small>${when(r.created_at)}</small>${
+        r.id === myId ? '' : `<button type="button" class="rv-report" data-rv-report="${esc(r.id)}" data-who="${esc(r.nickname || '')}" aria-label="이 후기 신고하기">신고</button>`}</div>
       ${r.body ? `<p>${esc(r.body)}</p>` : ''}
     </li>`).join('')}</ul>`;
     return h;
@@ -356,7 +361,7 @@ window.Reviews = (() => {
     try {
       const [rows, my] = await Promise.all([listFor(cafeId), mine(cafeId)]);
       if (!box.isConnected) return;
-      box.innerHTML = summaryHTML(rows);
+      box.innerHTML = summaryHTML(rows, my?.id);
       if (btn) btn.textContent = my ? '내 후기 고치기' : '이 카페 후기 남기기';
     } catch (e) {
       console.error(e);

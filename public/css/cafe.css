@@ -141,6 +141,13 @@
 .rv-who { display: flex; align-items: center; gap: 6px; font-size: calc(12.5px * var(--fs)); }
 .rv-who b { font-weight: 700; }
 .rv-who small { margin-left: auto; font-size: calc(11px * var(--fs)); color: var(--ink-soft); }
+.rv-report {
+  padding: 2px 0 2px 4px;
+  color: var(--ink-soft);
+  font-size: calc(11px * var(--fs));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .rv-stars { color: var(--mood); font-size: calc(11.5px * var(--fs)); letter-spacing: .5px; }
 .rv-words p { margin-top: 4px; font-size: calc(13.5px * var(--fs)); line-height: 1.55; }
 

@@ -89,6 +89,7 @@ $('#detail').addEventListener('click', async e => {
   const ca = e.target.closest('[data-cafe-act]');
   if (ca && state.open) {
     const act = ca.dataset.cafeAct;
+    if (act === 'report') return Requests.openReport(state.cache.get(state.open));
     return act === 'save' ? saveCafe(state.open) : shareCafe(state.open);
   }
 

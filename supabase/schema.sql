@@ -158,7 +158,18 @@ revoke all on public.reviews from anon;
 grant select, insert, update, delete on public.reviews to authenticated;
 
 
--- 3. 공개용 뷰: 계정 id는 빼고 닉네임과 표시만 ----------------------------------
+-- 운영자가 신고를 받고 숨긴 후기 (requests.sql). 후기 표의 칸으로 두면 작성자가 고칠 수 있어서 따로 둠
+-- 아무도 직접 못 읽고 못 씀. 넣고 빼는 건 운영자 함수로만
+create table if not exists public.review_hidden (
+  review_id  bigint primary key references public.reviews (id) on delete cascade,
+  reason     text,
+  hidden_at  timestamptz not null default now()
+);
+alter table public.review_hidden enable row level security;
+revoke all on public.review_hidden from anon, authenticated;
+
+
+-- 3. 공개용 뷰: 계정 id는 빼고 닉네임과 표시만, 숨긴 후기는 빼고 ------------------
 
 drop view if exists public.reviews_public;
 create view public.reviews_public as
@@ -168,7 +179,8 @@ create view public.reviews_public as
          r.floors, r.seat_types, r.light, r.wifi, r.restroom, r.must_try, r.tags,
          p.nickname, p.mark
   from public.reviews r
-  join public.profiles p on p.id = r.user_id;
+  join public.profiles p on p.id = r.user_id
+  where not exists (select 1 from public.review_hidden h where h.review_id = r.id);
 
 grant select on public.reviews_public to anon, authenticated;
 

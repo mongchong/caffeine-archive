@@ -62,7 +62,8 @@ async function openCafe(id) {
     <div class="go">
       <a href="${kakao}" target="_blank" rel="noopener">카카오맵</a>
       <a href="${naver}" target="_blank" rel="noopener">네이버 지도</a>
-    </div>`;
+    </div>
+    <button type="button" class="report-btn" data-cafe-act="report">정보가 달라요? 이슈 신고하기</button>`;
   Reviews.fillSummary(c.id, $('#rv'), $('#write-btn'));
   d.hidden = false;
   d.scrollTop = 0;
