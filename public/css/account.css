@@ -82,6 +82,35 @@
   font-weight: 500;
 }
 .opt.on { background: var(--ink); color: var(--paper); }
+.opt small { display: block; margin-top: 1px; font-size: calc(10.5px * var(--fs)); font-weight: 400; color: var(--ink-soft); }
+.opt.on small { color: var(--paper-2); }
+/* 소음: 칸을 눌러 채우는 막대. 설명은 밑에 */
+.w-meter { gap: 4px; align-items: flex-end; }
+.w-meter .opt { flex: 1; padding: 0; height: 34px; }
+.w-meter .opt i { display: block; height: 100%; }
+.w-meter .opt:nth-child(1) { height: 18px; }
+.w-meter .opt:nth-child(2) { height: 24px; }
+.w-meter .opt:nth-child(3) { height: 30px; }
+.w-meter .opt:nth-child(4) { height: 36px; }
+.w-meter .opt.on { background: var(--ink); }
+.w-meter-word { display: block; margin-top: 6px; font-size: calc(12.5px * var(--fs)); font-weight: 700; color: var(--ink-soft); }
+/* 짧은 글 칸, 해시태그 */
+.w-short, .w-tag-add input {
+  width: 100%; min-width: 0; padding: 8px 10px 9px;
+  border: 1.5px solid var(--ink); border-radius: 0; background: #f6f1e7; color: var(--ink);
+  font: inherit; font-size: calc(15px * var(--fs));
+}
+.w-short:focus, .w-tag-add input:focus { outline: 2px solid var(--hi); outline-offset: 1px; }
+.w-tag-add { display: flex; align-items: center; gap: 6px; }
+.w-tag-add span { font-weight: 700; font-size: calc(17px * var(--fs)); }
+.w-tag-add button { flex: none; padding: 8px 12px 9px; border: 1.5px solid var(--ink); background: var(--hi); font-weight: 700; font-size: calc(13px * var(--fs)); }
+.w-tag-err { margin-top: 6px; font-size: calc(12px * var(--fs)); color: var(--mood); }
+.w-tag-mine, .w-tag-sug { display: flex; flex-wrap: wrap; gap: 6px 5px; }
+.w-tag-mine:not(:empty) { margin-top: 9px; }
+.w-tag-sug { margin-top: 9px; }
+.tag-chip { padding: 5px 9px 6px; border: 1.5px dashed var(--ink-soft); background: var(--paper); color: var(--ink); font-size: calc(13px * var(--fs)); }
+.tag-chip.on { border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); font-weight: 700; }
+.tag-chip i { font-style: normal; opacity: .7; }
 
 .w-must { margin: 0 -18px; padding: 3px 18px 15px; border-bottom: 2px solid var(--ink); }
 .w-stars { display: flex; align-items: center; gap: 1px; margin-left: -4px; }

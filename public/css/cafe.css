@@ -110,6 +110,19 @@
 .rv-split .s-study { background: var(--study); }
 .rv-split .s-mood { background: var(--mood); justify-content: flex-end; }
 .rv-split .s-study + .s-mood { border-left: 2px solid var(--ink); }
+/* 글로 그린 사진: 후기를 모은 한 줄 */
+.rv-pic {
+  margin: 0 0 13px;
+  padding: 10px 12px 11px;
+  border: 2px solid var(--ink);
+  background: #f6f1e7;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: rotate(-.4deg);
+  font-size: calc(14px * var(--fs));
+  font-weight: 700;
+  line-height: 1.55;
+}
+.rv-tags { color: var(--ink); }
 .rv-facts {
   display: grid;
   grid-template-columns: 5.6em 1fr;
