@@ -394,6 +394,15 @@ body[data-picking] #to-top { display: none !important; }
 }
 .inb-k.add { background: var(--study); color: var(--paper); }
 .inb-k.closed, .inb-k.not_cafe { background: var(--mood); color: var(--paper); }
+.inb-k.review { background: var(--hi); }
+.inb-quote {
+  margin: 6px 0 0;
+  padding-left: 9px;
+  border-left: 3px solid var(--ink);
+  font-size: calc(13.5px * var(--fs));
+  line-height: 1.5;
+}
+.inb-why { margin: 7px 0 0; font-size: calc(12.5px * var(--fs)); font-weight: 700; color: var(--mood); }
 .inb-name { display: block; margin-top: 7px; font-size: calc(15px * var(--fs)); }
 .inb-note { margin: 4px 0 0; font-size: calc(13px * var(--fs)); line-height: 1.45; }
 .inb-act { display: flex; gap: 6px; margin-top: 10px; }

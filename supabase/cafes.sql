@@ -63,7 +63,8 @@ create view public.cafes_public as
            round(avg(rating), 1)::float                           as avg_rating,
            (count(*) filter (where 'study' = any (good_for)))::int as study,
            (count(*) filter (where 'mood'  = any (good_for)))::int as mood
-    from public.reviews
+    from public.reviews r
+    where not exists (select 1 from public.review_hidden h where h.review_id = r.id)   -- 숨긴 후기는 통계에서도 빼기
     group by cafe_id
   )
   select c.id, c.name, c.lat, c.lng, c.address, c.station_id, c.walk,

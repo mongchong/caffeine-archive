@@ -9,6 +9,9 @@ window.Requests = (() => {
   const MAX_NAME = 30;
   const MAX_NOTE = 100;
   const KINDS = { closed: '문 닫았어요', not_cafe: '카페가 아니에요', other: '정보가 틀려요' };
+  const REASONS = { abuse: '욕설·비하가 있어요', ad: '광고·홍보예요', unrelated: '이 카페와 상관없어요', privacy: '개인정보가 담겼어요', other: '그 밖의 문제' };
+  const LS_RR = 'caffeine-demo-review-reports';
+  const LS_HIDDEN = 'caffeine-demo-hidden-reviews';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -17,7 +20,9 @@ window.Requests = (() => {
   // ---------- 데모 저장소 ----------
   const demo = {
     all() { try { return JSON.parse(localStorage.getItem(LS)) || []; } catch { return []; } },
-    save(a) { try { localStorage.setItem(LS, JSON.stringify(a)); } catch {} }
+    save(a) { try { localStorage.setItem(LS, JSON.stringify(a)); } catch {} },
+    get(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } },
+    put(k, a) { try { localStorage.setItem(k, JSON.stringify(a)); } catch {} }
   };
 
   // ---------- 데이터 ----------
@@ -40,12 +45,27 @@ window.Requests = (() => {
   // 운영자인지: 실제 서비스는 profiles.is_admin, 데모는 로그인한 사람이면 (확인용)
   const isAdmin = () => !!Reviews.me().profile && (!LIVE || !!Reviews.me().profile.is_admin);
 
+  // 카페 요청 + 신고된 후기 (후기는 kind 'review', 후기 하나에 한 줄)
   async function pending() {
-    if (!LIVE) return demo.all().filter(r => r.status === 'pending');
+    if (!LIVE) {
+      const reqs = demo.all().filter(r => r.status === 'pending');
+      const all = JSON.parse(localStorage.getItem('caffeine-demo-reviews') || '[]');
+      const by = {};
+      demo.get(LS_RR).filter(x => x.status === 'pending').forEach(x => {
+        const r = all.find(v => v.id === x.review_id);
+        if (!r) return;
+        const g = by[x.review_id] || (by[x.review_id] = { id: x.review_id, n: 0, reasons: [], notes: [], first_at: x.created_at,
+          cafe_id: r.cafe_id, cafe_name: state.cache.get(r.cafe_id)?.name, rating: r.rating, body: r.body, tags: r.tags, must_try: r.must_try,
+          nickname: r.user_id === 'demo' ? Reviews.me().profile?.nickname : r.nickname });
+        g.n++; g.reasons.push(x.reason); if (x.note) g.notes.push(x.note);
+      });
+      return [...reqs, ...Object.values(by).map(g => ({ ...g, kind: 'review', created_at: g.first_at }))];
+    }
     const db = await Reviews.db();
-    const { data, error } = await db.rpc('admin_requests');
-    if (error) throw error;
-    return data || [];
+    const [a, b] = await Promise.all([db.rpc('admin_requests'), db.rpc('admin_review_reports')]);
+    if (a.error) throw a.error;
+    if (b.error) console.error(b.error);   // 후기 신고 SQL을 아직 안 돌렸어도 카페 요청은 보이게
+    return [...(a.data || []), ...(b.data || []).map(g => ({ ...g, kind: 'review', created_at: g.first_at }))];
   }
 
   async function count() {
@@ -54,6 +74,30 @@ window.Requests = (() => {
     const { data, error } = await db.rpc('pending_requests_count');
     if (error) throw error;
     return data || 0;
+  }
+
+  async function sendReviewReport(row) {
+    if (!LIVE) {
+      const a = demo.get(LS_RR);
+      if (a.some(x => x.status === 'pending' && x.review_id === row.review_id)) throw Object.assign(new Error('dup'), { code: '23505' });
+      a.push({ ...row, status: 'pending', created_at: new Date().toISOString() });
+      demo.put(LS_RR, a);
+      return;
+    }
+    const db = await Reviews.db();
+    const { error } = await db.from('review_reports').insert(row);
+    if (error) throw error;
+  }
+
+  async function decideReview(id, hide) {
+    if (!LIVE) {
+      if (hide) demo.put(LS_HIDDEN, [...new Set([...demo.get(LS_HIDDEN), id])]);
+      demo.put(LS_RR, demo.get(LS_RR).map(x => x.review_id === id && x.status === 'pending' ? { ...x, status: hide ? 'hidden' : 'kept' } : x));
+      return;
+    }
+    const db = await Reviews.db();
+    const { error } = await db.rpc('decide_review', { p_review: id, p_hide: hide });
+    if (error) throw error;
   }
 
   async function decide(id, ok) {
@@ -70,10 +114,11 @@ window.Requests = (() => {
 
   function explain(err) {
     const m = String(err?.message || err);
+    if (/own review/.test(m)) return '내 후기는 신고할 수 없어요. 고치거나 지워 주세요.';
     if (/too many requests/.test(m)) return '기다리는 요청이 많아요. 운영자가 확인한 뒤에 다시 보내 주세요.';
     if (err?.code === '23505') return '이미 같은 신고를 보냈어요. 운영자가 확인할 때까지 기다려 주세요.';
     if (/lat|lng|check/.test(m)) return '서울 안의 위치만 요청할 수 있어요.';
-    if (/cafe_requests|schema cache|42P01/.test(m + err?.code)) return 'DB 설정이 아직이에요. Supabase에서 requests.sql을 실행해 주세요.';
+    if (/cafe_requests|review_reports|schema cache|42P01/.test(m + err?.code)) return 'DB 설정이 아직이에요. Supabase에서 requests.sql을 실행해 주세요.';
     return '보내지 못했어요. 잠시 뒤 다시 해 주세요.';
   }
 
@@ -193,6 +238,40 @@ window.Requests = (() => {
       </footer>`;
   }
 
+  // ---------- 후기 신고 ----------
+  let rvReport = null;   // { id, who, reason }
+
+  function openReviewReport(id, who) {
+    Reviews.member({ cafe: state.open }, () => {
+      rvReport = { id: Number(id), who, reason: null };
+      Reviews.show(reviewReportHTML(), 'req-rv');
+    });
+  }
+
+  function reviewReportHTML() {
+    const { who, reason } = rvReport;
+    return `
+      <header class="w-head">
+        <button type="button" class="w-x" data-act="close" aria-label="닫기">×</button>
+        <small>후기 신고하기</small>
+        <h2>${esc(who || '탈퇴한 사람')}님의 후기</h2>
+      </header>
+      <div class="w-body">
+        <div class="w-q"><span class="w-label">어떤 문제가 있나요?</span>
+          <div class="w-opts">${Object.entries(REASONS).map(([k, label]) =>
+            `<button type="button" class="opt${reason === k ? ' on' : ''}" aria-pressed="${reason === k}" data-rv-reason="${k}">${esc(label)}</button>`).join('')}</div>
+        </div>
+        <label class="req-f"><span class="w-label">메모 <small>${reason === 'other' ? '무엇이 문제인지 알려 주세요' : '안 써도 돼요'}</small></span>
+          <input id="req-note" maxlength="${MAX_NOTE}" placeholder="예: 다른 카페 이야기예요" autocomplete="off"></label>
+        <p class="w-hint">운영자가 보고 숨길지 정해요. 신고한 사람은 운영자에게도 알려지지 않아요.
+          단순히 생각이 다른 후기는 숨기지 않아요.</p>
+      </div>
+      <footer class="w-foot">
+        <p class="w-err" hidden></p>
+        <button type="button" class="w-send" data-req="send-rv"${reason ? '' : ' disabled'}>${reason ? '보내기' : '어떤 문제인지 골라 주세요'}</button>
+      </footer>`;
+  }
+
   // ---------- 운영자 알림 ----------
   async function refreshBell() {
     const b = $('#bell');
@@ -215,7 +294,30 @@ window.Requests = (() => {
     Reviews.show(inboxHTML(), 'req-inbox');
   }
 
+  function reviewItemHTML(r) {
+    const tally = {};
+    (r.reasons || []).forEach(k => { tally[k] = (tally[k] || 0) + 1; });
+    const reasons = Object.entries(tally).map(([k, n]) => `${esc(REASONS[k] || k)}${n > 1 ? ` ${n}` : ''}`).join(' · ');
+    const content = [
+      r.body && `<p class="inb-quote">${esc(r.body)}</p>`,
+      r.must_try && `<p class="inb-note">이거 드세요: ${esc(r.must_try)}</p>`,
+      r.tags?.length && `<p class="inb-note">${r.tags.map(t => '#' + esc(t)).join(' ')}</p>`
+    ].filter(Boolean).join('') || '<p class="inb-note">글 없이 별점·선택만 있어요</p>';
+    return `<li class="inb">
+      <div class="inb-top"><i class="inb-k review">후기 신고 ${r.n}</i><small>${when(r.created_at)}</small></div>
+      <b class="inb-name">${esc(r.cafe_name || r.cafe_id)} · ${esc(r.nickname || '탈퇴한 사람')} <span class="rv-stars">${'★'.repeat(r.rating || 0)}</span></b>
+      ${content}
+      <p class="inb-why">${reasons}</p>
+      ${(r.notes || []).map(n => `<p class="inb-note">“${esc(n)}”</p>`).join('')}
+      <div class="inb-act">
+        <button type="button" data-inb="cafe" data-id="${esc(r.id)}" data-k="review">카페 보기</button>
+        <button type="button" class="ok" data-inb="ok" data-id="${esc(r.id)}" data-k="review">숨기기</button>
+        <button type="button" class="no" data-inb="no" data-id="${esc(r.id)}" data-k="review">그대로 두기</button>
+      </div></li>`;
+  }
+
   function itemHTML(r) {
+    if (r.kind === 'review') return reviewItemHTML(r);
     const who = `<small>${esc(r.nickname || '탈퇴한 사람')} · ${when(r.created_at)}</small>`;
     const note = r.note ? `<p class="inb-note">${esc(r.note)}</p>` : '';
     if (r.kind === 'add') return `<li class="inb">
@@ -268,6 +370,9 @@ window.Requests = (() => {
     const add = e.target.closest('[data-req-add]');
     if (add) return openAdd(add.dataset.name || '');
 
+    const rr = e.target.closest('[data-rv-report]');
+    if (rr) return openReviewReport(rr.dataset.rvReport, rr.dataset.who);
+
     const pk = e.target.closest('[data-pick]');
     if (pk) return pk.dataset.pick === 'ok' ? confirmPick() : endPick();
 
@@ -282,6 +387,15 @@ window.Requests = (() => {
       const note = $('#req-note')?.value || '';
       reporting.kind = kb.dataset.reqKind;
       p.innerHTML = reportHTML();
+      $('#req-note').value = note;
+      return;
+    }
+
+    const rsn = e.target.closest('[data-rv-reason]');
+    if (rsn && rvReport) {
+      const note = $('#req-note')?.value || '';
+      rvReport.reason = rsn.dataset.rvReason;
+      p.innerHTML = reviewReportHTML();
       $('#req-note').value = note;
       return;
     }
@@ -307,6 +421,18 @@ window.Requests = (() => {
         } catch (er) { console.error(er); rb.disabled = false; fail(explain(er)); }
         return;
       }
+      if (act === 'send-rv' && rvReport?.reason) {
+        const note = $('#req-note').value.trim();
+        if (rvReport.reason === 'other' && !note) { $('#req-note').focus(); return fail('무엇이 문제인지 메모로 알려 주세요.'); }
+        rb.disabled = true;
+        try {
+          await sendReviewReport({ review_id: rvReport.id, reason: rvReport.reason, note: note || null });
+          Reviews.close();
+          Reviews.toast('알려 줘서 고마워요. 운영자가 확인할게요');
+          refreshBell();
+        } catch (er) { console.error(er); rb.disabled = false; fail(explain(er)); }
+        return;
+      }
       if (act === 'send-report' && reporting?.kind) {
         const note = $('#req-note').value.trim();
         if (reporting.kind === 'other' && !note) { $('#req-note').focus(); return fail('무엇이 틀린지 메모로 알려 주세요.'); }
@@ -323,12 +449,30 @@ window.Requests = (() => {
 
     const ib = e.target.closest('[data-inb]');
     if (ib) {
-      const r = inbox.find(x => String(x.id) === ib.dataset.id);
+      const isRv = ib.dataset.k === 'review';
+      const r = inbox.find(x => String(x.id) === ib.dataset.id && (x.kind === 'review') === isRv);
       if (!r) return;
       const act = ib.dataset.inb;
       if (act === 'look') return look(r.lat, r.lng);
       if (act === 'cafe') { Reviews.close(); return openCafe(r.cafe_id); }
       const ok = act === 'ok';
+      if (isRv) {
+        if (ok && !confirm('이 후기를 숨길까요? 카페 화면과 별점 통계에서 빠져요.')) return;
+        ib.disabled = true;
+        try {
+          await decideReview(r.id, ok);
+          inbox = inbox.filter(x => x !== r);
+          p.innerHTML = inboxHTML();
+          Reviews.toast(ok ? '후기를 숨겼어요' : '그대로 두었어요');
+          refreshBell();
+          if (ok) refreshView();
+        } catch (er) {
+          console.error(er);
+          ib.disabled = false;
+          Reviews.toast('처리하지 못했어요. 잠시 뒤 다시 해 주세요');
+        }
+        return;
+      }
       const what = r.kind === 'add' ? `"${r.name}"을(를) 지도에 올릴까요?`
         : r.kind === 'other' ? '확인했다고 표시할까요? (지도는 그대로예요)'
         : `"${r.cafe_name || ''}"을(를) 지도에서 숨길까요?`;

@@ -1,5 +1,6 @@
 -- 카페 추가 요청과 이슈 신고 → 운영자 승인
 -- lists.sql 다음에 실행. 여러 번 실행해도 안전하게 작성
+-- 후기 신고(3번)는 schema.sql·cafes.sql의 숨긴 후기 처리가 먼저 들어가 있어야 함
 --
 -- 구조
 --   cafe_requests   사용자가 보낸 요청
@@ -73,16 +74,7 @@ create trigger cafe_requests_limit before insert on public.cafe_requests for eac
 
 -- 2. 운영자 함수 -------------------------------------------------------------------
 
--- 기다리는 요청 수 (알림 배지)
-create or replace function public.pending_requests_count()
-returns int
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select case when public.is_admin() then (select count(*)::int from public.cafe_requests where status = 'pending') else 0 end;
-$$;
+-- 알림 배지 수(pending_requests_count)는 후기 신고까지 세야 해서 3번 끝에
 
 -- 기다리는 요청 목록. 보낸 사람은 닉네임만
 create or replace function public.admin_requests()
@@ -161,9 +153,133 @@ begin
 end;
 $$;
 
-revoke all on function public.pending_requests_count() from public, anon;
 revoke all on function public.admin_requests() from public, anon;
 revoke all on function public.decide_request(bigint, boolean) from public, anon;
-grant execute on function public.pending_requests_count() to authenticated;
 grant execute on function public.admin_requests() to authenticated;
 grant execute on function public.decide_request(bigint, boolean) to authenticated;
+
+
+-- 3. 후기 신고 --------------------------------------------------------------------
+-- schema.sql의 review_hidden 표가 있어야 함 (schema.sql → cafes.sql → … → 이 파일)
+-- 신고가 들어와도 바로 숨기지 않음. 운영자가 보고 숨기거나 그대로 둠
+
+create table if not exists public.review_reports (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  review_id   bigint not null references public.reviews (id) on delete cascade,
+  reason      text not null check (reason in ('abuse', 'ad', 'unrelated', 'privacy', 'other')),
+  note        text check (char_length(note) <= 100),
+  status      text not null default 'pending' check (status in ('pending', 'hidden', 'kept')),
+  created_at  timestamptz not null default now(),
+  decided_at  timestamptz
+);
+
+create index if not exists review_reports_pending_idx on public.review_reports (review_id) where status = 'pending';
+create unique index if not exists review_reports_once_idx on public.review_reports (user_id, review_id) where status = 'pending';
+
+alter table public.review_reports enable row level security;
+drop policy if exists "own reports read"  on public.review_reports;
+drop policy if exists "own reports write" on public.review_reports;
+create policy "own reports read"  on public.review_reports for select to authenticated using (user_id = auth.uid());
+create policy "own reports write" on public.review_reports for insert to authenticated with check (user_id = auth.uid() and status = 'pending');
+
+revoke all on public.review_reports from anon, authenticated;
+grant select on public.review_reports to authenticated;
+grant insert (review_id, reason, note) on public.review_reports to authenticated;
+
+-- 자기 후기는 신고 못 함, 기다리는 신고는 한 사람당 20개까지
+create or replace function public.review_reports_check()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.reviews where id = new.review_id and user_id = new.user_id) then
+    raise exception 'own review';
+  end if;
+  if (select count(*) from public.review_reports where user_id = new.user_id and status = 'pending') >= 20 then
+    raise exception 'too many requests';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists review_reports_check on public.review_reports;
+create trigger review_reports_check before insert on public.review_reports for each row execute function public.review_reports_check();
+
+-- 신고된 후기 목록 (후기 하나에 한 줄, 신고 사유를 모아서). 신고한 사람은 안 보여 줌
+create or replace function public.admin_review_reports()
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'not admin';
+  end if;
+  return coalesce((
+    select json_agg(x order by x.first_at)
+    from (
+      select rp.review_id as id,
+             count(*)::int as n,
+             array_agg(rp.reason) as reasons,
+             array_remove(array_agg(rp.note), null) as notes,
+             min(rp.created_at) as first_at,
+             r.cafe_id, c.name as cafe_name, r.rating, r.body, r.tags, r.must_try,
+             p.nickname, p.mark
+      from public.review_reports rp
+      join public.reviews r on r.id = rp.review_id
+      left join public.profiles p on p.id = r.user_id
+      left join public.cafes c on c.id = r.cafe_id
+      where rp.status = 'pending'
+      group by rp.review_id, r.cafe_id, c.name, r.rating, r.body, r.tags, r.must_try, p.nickname, p.mark
+    ) x
+  ), '[]'::json);
+end;
+$$;
+
+-- 숨기기(p_hide = true) 또는 그대로 두기. 그 후기에 쌓인 신고를 한꺼번에 처리
+create or replace function public.decide_review(p_review bigint, p_hide boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'not admin';
+  end if;
+  if p_hide then
+    insert into public.review_hidden (review_id, reason)
+    select p_review, string_agg(distinct reason, ',') from public.review_reports where review_id = p_review and status = 'pending'
+    on conflict (review_id) do nothing;
+  end if;
+  update public.review_reports
+     set status = case when p_hide then 'hidden' else 'kept' end, decided_at = now()
+   where review_id = p_review and status = 'pending';
+end;
+$$;
+
+-- 알림 배지: 기다리는 카페 요청 + 신고된 후기 수
+create or replace function public.pending_requests_count()
+returns int
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when public.is_admin() then
+    (select count(*)::int from public.cafe_requests where status = 'pending')
+    + (select count(distinct review_id)::int from public.review_reports where status = 'pending')
+  else 0 end;
+$$;
+
+revoke all on function public.pending_requests_count() from public, anon;
+revoke all on function public.admin_review_reports() from public, anon;
+revoke all on function public.decide_review(bigint, boolean) from public, anon;
+grant execute on function public.pending_requests_count() to authenticated;
+grant execute on function public.admin_review_reports() to authenticated;
+grant execute on function public.decide_review(bigint, boolean) to authenticated;
