@@ -67,7 +67,8 @@ window.Reviews = (() => {
   let sb = null;
   const ready = !LIVE ? Promise.resolve() : new Promise((res, rej) => {
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    // 외부 CDN 대신 사이트 안에 둔 고정 버전 (public/vendor/README.md)
+    s.src = 'vendor/supabase-js-2.120.0/supabase.js';
     s.onload = () => {
       sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
         auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' }
