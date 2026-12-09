@@ -5,7 +5,7 @@
 ## 구조
 
 - 빌드 도구 없는 정적 사이트. 사이트 파일은 `public/`에 있고 이 폴더가 서빙 루트. Cloudflare Pages가 이 폴더로 배포(main 푸시 시 자동). GitHub Pages는 꺼 둠
-- `public/` 구성: `index.html`·`privacy.html`·`site.webmanifest`·`_headers`(보안 헤더, CSP)(루트) / `vendor/`(Leaflet·supabase-js 고정 버전) / `css/`(base·map·cafe·account·filters·me·doc·wide, index.html 로드 순서대로 이어 붙는 하나의 스타일) / `js/app/`(state·map·view·list·groups·search·cafe·session·main: 지도·필터·목록·상세, 전역 공유라 로드 순서 중요) / `js/features/`(`lists.js` 그룹, `me.js` 내 프로필, `reviews.js` 로그인·프로필·후기, `avatars.js`) / `js/data/cafes.js` 카페·역 읽기 / `js/config.js` / `assets/`(아이콘·og.png) / `data/cafes.json`
+- `public/` 구성: `index.html`·`privacy.html`·`site.webmanifest`(루트) / `css/`(base·map·cafe·account·filters·me·doc·wide, index.html 로드 순서대로 이어 붙는 하나의 스타일) / `js/app/`(state·map·view·list·groups·search·cafe·session·main: 지도·필터·목록·상세, 전역 공유라 로드 순서 중요) / `js/features/`(`lists.js` 그룹, `me.js` 내 프로필, `reviews.js` 로그인·프로필·후기, `avatars.js`) / `js/data/cafes.js` 카페·역 읽기 / `js/config.js` / `assets/`(아이콘·og.png) / `data/cafes.json`
 - README는 사용자에게 보여 주는 소개글(목적: 카공·느좋 정보를 같이 모으는 지도, 길찾기 앱 아님). 개발 메모는 `docs/dev.md`
 - 앱 안 소개 "카페인 아카이브는요"(`me.js` `aboutHTML`, 상단 로고 옆 ? 버튼과 설정의 안내 칸에서 열림)는 README를 짧게 줄인 것. README 소개를 바꾸면 같이 고치기
 - 카페와 역: Supabase `cafes`, `stations` 표 (서울 카페 공공데이터를 `tools/import_cafes.py`로 넣음). 공개 조회는 `cafes_public` 뷰. 자세한 건 `docs/data.md`
@@ -28,6 +28,7 @@
 - 내 위치 표식은 잉크색 점 + 퍼지는 테두리 + "나"(`.me-loc`). 노란 점(내 후기)·노란 핀(선택한 카페)과 겹치지 않게
 - 개인정보처리방침 `public/privacy.html` (실제 저장하는 것만 적음. 저장 항목이 바뀌면 같이 고치기). 로그인 창·설정·README에서 링크
 - 카페인 아카이브 아이콘·`site.webmanifest`·링크 미리보기 `assets/og.png`(1200×630). og 태그는 사이트 공통이라 카페별 미리보기는 안 됨 → 공유할 때 글로 카페 이름·역을 같이 보냄
+- 보안 헤더·외부 라이브러리: `public/_headers`(Cloudflare Pages가 읽는 CSP 등), `public/vendor/`(Leaflet·supabase-js 고정 버전, 받은 곳·해시는 `vendor/README.md`)
 - 설정: 글씨 크기 4단계(`html[data-fs]`, CSS의 `--fs` 배수, 이 기기 localStorage). 헤더·지도 핀은 고정 크기
 
 ## 지켜야 할 것
