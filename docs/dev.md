@@ -46,7 +46,7 @@ docs/
   data.md           카페 데이터 넣고 갱신하는 법
 ```
 
-SQL은 `schema.sql` → `cafes.sql` → `lists.sql` 순서. 셋 다 여러 번 실행해도 안전함.
+SQL은 `schema.sql` → `cafes.sql` → `lists.sql` → `requests.sql` 순서. 모두 여러 번 실행해도 안전함.
 
 ## 기술 선택
 

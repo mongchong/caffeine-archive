@@ -66,7 +66,8 @@ function renderList() {
       : '<li class="empty">아직 비어 있어요. 카페를 열고 ♥︎를 눌러 담아 보세요.</li>';
   } else if (!rows.length) {
     html = state.results
-      ? '<li class="empty">그런 이름의 카페는 못 찾았어요.</li>'
+      ? `<li class="empty">그런 이름의 카페는 못 찾았어요.
+          <button type="button" class="req-btn" data-req-add data-name="${esc(state.query.type.trim())}">지도에 없는 카페예요? 추가 요청하기</button></li>`
       : state.type === 'all' && map.getZoom() < DOT_ZOOM && state.station === 'all'
         ? '<li class="empty">아직 카공·느좋 표시가 붙은 데가 없어요. 지도를 당기면 이 근처 카페가 전부 보여요.</li>'
         : '<li class="empty">이 근처엔 조건에 맞는 카페가 아직 없어요.</li>';

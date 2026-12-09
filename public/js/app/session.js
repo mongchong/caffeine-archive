@@ -29,6 +29,7 @@ function paintMe({ user, profile }) {
 }
 Reviews.onChange(async s => {
   paintMe(s);
+  Requests.refreshBell();
   await Promise.all([refreshMyLists(), refreshReviewed()]);
   drawMap();
   renderList();
@@ -38,6 +39,9 @@ Reviews.onChange(async s => {
 });
 // 닉네임까지 있으면 내 프로필(그룹·설정), 아니면 로그인이나 닉네임 정하기
 $('#about').addEventListener('click', () => Me.about());
+$('#bell').addEventListener('click', () => Requests.openInbox());
+// 처음 상태는 위 onChange보다 먼저 정해질 수 있어서 한 번 더 칠함
+Reviews.ready.then(() => { paintMe(Reviews.me()); Requests.refreshBell(); });
 $('#me').addEventListener('click', () => Reviews.me().profile ? Me.open() : Reviews.openAccount());
 
 window.App = { openGroup, closeGroup, refreshMyLists, myLists: () => state.myLists, groupId: () => state.group, REVIEWS_GROUP };
