@@ -8,30 +8,45 @@ window.Reviews = (() => {
   const MARKS = Avatars.count;
   const NICK_RE = /^[가-힣a-zA-Z0-9_.]{2,12}$/;
 
-  const STYLES = [
-    ['minimal', '미니멀'], ['wood', '우드·내추럴'], ['vintage', '빈티지'], ['retro', '레트로'],
-    ['industrial', '인더스트리얼'], ['plants', '식물 가득'], ['hanok', '한옥·전통'],
-    ['gallery', '갤러리·작품'], ['cozy', '아늑한 굴']
-  ];
+  // 예전 "추구미"(styles) 값 → 해시태그. 예전 후기는 태그로 보여 주고, 고쳐서 올리면 태그로 옮김
+  const STYLE_TO_TAG = {
+    minimal: ['미니멀'], wood: ['우드', '내추럴'], vintage: ['빈티지'], retro: ['레트로'],
+    industrial: ['인더스트리얼'], plants: ['식물가득'], hanok: ['한옥'], gallery: ['갤러리'], cozy: ['아늑한']
+  };
+  const BASE_TAGS = ['미니멀', '우드', '빈티지', '레트로', '인더스트리얼', '식물가득', '한옥', '갤러리', '아늑한', '뷰맛집'];
+  const TAG_RE = /^[가-힣A-Za-z0-9]{1,12}$/;
+  const MAX_TAGS = 5;
+  const tagsOf = r => r?.tags?.length ? r.tags : [...new Set((r?.styles || []).flatMap(k => STYLE_TO_TAG[k] || []))];
 
   // 질문 목록. rating만 필수, 나머지는 선택
+  //   multi: 여러 개 고르기(최대 개수)  meter: 칸 채우기  text: 짧은 글(최대 글자)  tags: 해시태그
+  //   opts: [값, 이름, 밑에 작게 붙는 설명]
   const Q = [
     { k: 'good_for', label: '여기 뭐 하기 좋아요?', multi: 2, big: true, note: '고르면 내 그룹에도 담겨요', opts: [['study', '카공'], ['mood', '느좋']] },
     { group: '공간' },
-    { k: 'seats', label: '자리 수', opts: [[1, '10석 안쪽'], [2, '10–30석'], [3, '30–60석'], [4, '60석 넘게']] },
-    { k: 'noise', label: '소음', opts: [[1, '도서관 같아요'], [2, '잔잔해요'], [3, '대화 소리 들려요'], [4, '시끌벅적해요']] },
+    { k: 'seats', label: '넓이', opts: [[1, '좁아요', '10석 안쪽'], [2, '아담해요', '10–30석'], [3, '넓어요', '30–60석'], [4, '아주 넓어요', '60석 넘게']] },
+    { k: 'floors', label: '층', multi: 5, note: '여러 개 골라도 돼요', opts: [['b1', '지하'], ['f1', '1층'], ['f2', '2층'], ['f3', '3층 이상'], ['roof', '루프탑·테라스']] },
+    { k: 'seat_types', label: '자리 종류', multi: 6, note: '여러 개 골라도 돼요', opts: [['window', '창가'], ['bar', '바 테이블'], ['sofa', '소파'], ['large', '큰 테이블'], ['solo', '1인석'], ['outdoor', '야외']] },
+    { k: 'light', label: '빛', opts: [[1, '햇살 가득'], [2, '은은해요'], [3, '어두운 편']] },
+    { group: '편의' },
+    { k: 'noise', label: '소음', meter: true, opts: [[1, '도서관 같아요'], [2, '잔잔해요'], [3, '대화 소리 들려요'], [4, '시끌벅적해요']] },
     { k: 'outlets', label: '콘센트', opts: [[1, '거의 없어요'], [2, '몇 자리 있어요'], [3, '넉넉해요']] },
+    { k: 'wifi', label: '와이파이', opts: [[3, '빨라요'], [2, '그럭저럭'], [1, '없어요']] },
+    { k: 'restroom', label: '화장실', opts: [[1, '매장 안'], [2, '건물 공용'], [3, '없어요']] },
     { group: '시간' },
     { k: 'time_limit', label: '이용 시간 제한', opts: [[0, '없어요'], [2, '2시간'], [3, '3시간'], [4, '4시간 이상']] },
     { k: 'close_at', label: '마감', opts: [[1, '9시 전'], [2, '10시'], [3, '11시'], [4, '자정'], [5, '새벽·24시']] },
     { group: '메뉴' },
+    { k: 'must_try', label: '이거 드세요', text: 20, placeholder: '메뉴 하나 (예: 아인슈페너)' },
+    { k: 'price', label: '가격', opts: [[1, '저가'], [2, '무난'], [3, '고가']] },
     { k: 'dessert', label: '디저트 종류', opts: [[0, '없어요'], [1, '1–3개'], [2, '4–9개'], [3, '10개 이상']] },
     { k: 'roasting', label: '원두 로스팅', opts: [[true, '직접 볶아요'], [false, '아니에요']] },
-    { k: 'price', label: '가격', opts: [[1, '저가'], [2, '무난'], [3, '고가']] },
     { group: '분위기' },
-    { k: 'quirk', label: '개성', opts: [[1, '무난해요'], [2, '개성 있어요'], [3, '여긴 진짜 특이해요']] },
-    { k: 'styles', label: '추구미', multi: 2, note: '2개까지', opts: STYLES }
+    { k: 'tags', label: '해시태그', tags: MAX_TAGS, note: `${MAX_TAGS}개까지, 직접 만들어도 돼요` },
+    { k: 'quirk', label: '개성', opts: [[1, '무난해요'], [2, '개성 있어요'], [3, '여긴 진짜 특이해요']] }
   ];
+  const isArr = q => !!(q.multi || q.tags);
+  const blank = q => isArr(q) ? [] : q.text ? '' : null;
   const QS = Q.filter(q => q.k);
   const MAX_TEXT = 300;
 
@@ -208,6 +223,8 @@ window.Reviews = (() => {
     return data;
   }
 
+  const NEW_COLS = ['price', 'floors', 'seat_types', 'light', 'wifi', 'restroom', 'must_try', 'tags'];
+
   async function save(cafeId, row) {
     const now = new Date().toISOString();
     if (!LIVE) {
@@ -221,10 +238,12 @@ window.Reviews = (() => {
     }
     const put = r => sb.from('reviews')
       .upsert({ ...r, cafe_id: cafeId, user_id: user.id, updated_at: now }, { onConflict: 'cafe_id,user_id' });
-    let { error } = await put(row);
-    // schema.sql을 아직 새로 안 돌려서 가격(price) 열이 없으면 가격만 빼고 저장
-    if (error && /price/.test(error.message || '') && (error.code === 'PGRST204' || error.code === '42703')) {
-      const { price, ...rest } = row;
+    // 태그로 옮겼으니 예전 추구미는 비움
+    let { error } = await put({ ...row, styles: [] });
+    // schema.sql을 아직 새로 안 돌려서 새 항목 열이 없으면, 새 항목만 빼고 저장 (추구미도 그대로 둠)
+    if (error && (error.code === 'PGRST204' || error.code === '42703')) {
+      const rest = { ...row };
+      NEW_COLS.forEach(k => delete rest[k]);
       ({ error } = await put(rest));
     }
     if (error) throw error;
@@ -255,6 +274,31 @@ window.Reviews = (() => {
     return [...m].sort((a, b) => b[1] - a[1]);
   }
 
+  // 글로 그린 사진: 후기에서 가장 많이 고른 것들로 카페를 한 줄로 그림 (두 가지 이상 모였을 때만)
+  const PIC = {
+    seats: { 1: '좁은 공간', 2: '아담한 공간', 3: '넓은 공간', 4: '아주 넓은 공간' },
+    light: { 1: '햇살 가득', 2: '은은한 조명', 3: '어두운 조명' },
+    noise: { 1: '도서관처럼 조용', 2: '잔잔한 소리', 3: '대화 소리 있는 편', 4: '시끌벅적' }
+  };
+  function pictureLine(rows) {
+    const top = k => { const v = rows.map(r => r[k]).filter(x => x !== null && x !== undefined); return v.length ? tally(v)[0][0] : null; };
+    const topN = (k, n) => tally(rows.flatMap(r => r[k] || [])).slice(0, n).map(([v]) => v);
+    const q = k => QS.find(x => x.k === k);
+    const parts = [];
+    if (top('seats') !== null) parts.push(PIC.seats[top('seats')]);
+    const fl = topN('floors', 2);
+    if (fl.length) parts.push(fl.map(v => labelOf(q('floors'), v)).join('·'));
+    const st = topN('seat_types', 2);
+    if (st.length) parts.push(`${st.map(v => labelOf(q('seat_types'), v)).join('·')} 자리`);
+    if (top('light') !== null) parts.push(PIC.light[top('light')]);
+    const nv = rows.map(r => r.noise).filter(Boolean);
+    if (nv.length) parts.push(PIC.noise[Math.round(nv.reduce((a, b) => a + b, 0) / nv.length)]);
+    const parts2 = parts.filter(Boolean).map(esc);
+    const tg = tally(rows.flatMap(tagsOf)).slice(0, 3).map(([t]) => `#${esc(t)}`);
+    if (tg.length) parts2.push(tg.join(' '));
+    return parts2.length >= 2 ? parts2.join(' · ') : '';
+  }
+
   function summaryHTML(rows) {
     if (!rows.length) return '<p class="rv-none">아직 후기가 없어요. 다녀왔다면 첫 후기를 남겨 주세요.</p>';
 
@@ -276,8 +320,11 @@ window.Reviews = (() => {
       </div>`;
     }
 
+    const pic = pictureLine(rows);
+    if (pic) h += `<p class="rv-pic">${pic}</p>`;
+
     const lines = [];
-    QS.filter(q => !q.multi).forEach(q => {
+    QS.filter(q => !isArr(q) && !q.text).forEach(q => {
       const vals = rows.map(r => r[q.k]).filter(v => v !== null && v !== undefined);
       if (!vals.length) return;
       const [[top, n]] = tally(vals);
@@ -288,11 +335,14 @@ window.Reviews = (() => {
       }
       lines.push(`<dt>${esc(q.label)}</dt><dd>${val}${vals.length > 1 && q.k !== 'noise' ? ` <em>${n}/${vals.length}</em>` : ''}</dd>`);
     });
-    const st = tally(rows.flatMap(r => r.styles || [])).slice(0, 3);
-    if (st.length) {
-      const q = QS.find(x => x.k === 'styles');
-      lines.push(`<dt>추구미</dt><dd>${st.map(([k, n]) => `${esc(labelOf(q, k))}${n > 1 ? ` <em>${n}</em>` : ''}`).join(' · ')}</dd>`);
-    }
+    QS.filter(q => q.multi && q.k !== 'good_for').forEach(q => {
+      const t = tally(rows.flatMap(r => r[q.k] || [])).slice(0, 3);
+      if (t.length) lines.push(`<dt>${esc(q.label)}</dt><dd>${t.map(([v, n]) => `${esc(labelOf(q, v))}${n > 1 ? ` <em>${n}</em>` : ''}`).join(' · ')}</dd>`);
+    });
+    const tries = [...new Set(rows.map(r => r.must_try?.trim()).filter(Boolean))].slice(0, 3);
+    if (tries.length) lines.push(`<dt>이거 드세요</dt><dd>${tries.map(esc).join(' · ')}</dd>`);
+    const tg = tally(rows.flatMap(tagsOf)).slice(0, 6);
+    if (tg.length) lines.push(`<dt>해시태그</dt><dd class="rv-tags">${tg.map(([t, n]) => `#${esc(t)}${n > 1 ? ` <em>${n}</em>` : ''}`).join(' ')}</dd>`);
     if (lines.length) h += `<dl class="rv-facts">${lines.join('')}</dl>`;
 
     h += `<ul class="rv-words">${rows.slice(0, 30).map(r => `<li>
@@ -401,10 +451,40 @@ window.Reviews = (() => {
       </footer>`, 'profile');
   }
 
-  function optHTML(q, [v, label]) {
+  function optHTML(q, [v, label, sub]) {
     const on = q.multi ? (draft[q.k] || []).includes(v) : draft[q.k] === v;
+    const fill = q.meter && draft[q.k] !== null && v <= draft[q.k];   // 칸: 고른 칸까지 채움
     const tone = q.k === 'good_for' ? ` o-${v}` : '';
-    return `<button type="button" class="opt${tone}${on ? ' on' : ''}" aria-pressed="${on}" data-act="opt" data-k="${q.k}" data-v='${esc(JSON.stringify(v))}'>${esc(label)}</button>`;
+    const inner = q.meter ? `<i></i>` : `${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+    return `<button type="button" class="opt${tone}${on || fill ? ' on' : ''}" aria-pressed="${on}" aria-label="${esc(label)}" data-act="opt" data-k="${q.k}" data-v='${esc(JSON.stringify(v))}'>${inner}</button>`;
+  }
+
+  const meterWord = q => draft[q.k] !== null ? labelOf(q, draft[q.k]) : '칸을 눌러 골라요';
+
+  // 해시태그 칸: 고른 태그(누르면 빠짐) + 직접 만들기 + 추천(이 카페에서 많이 쓴 것 + 기본)
+  let sugTags = [];
+  function tagChipsHTML() {
+    const mine = draft.tags || [];
+    const chips = mine.map(t => `<button type="button" class="tag-chip on" data-act="tag-del" data-v="${esc(t)}" aria-label="#${esc(t)} 빼기">#${esc(t)} <i aria-hidden="true">×</i></button>`).join('');
+    const sug = [...new Set([...sugTags, ...BASE_TAGS])].filter(t => !mine.includes(t)).slice(0, 12)
+      .map(t => `<button type="button" class="tag-chip" data-act="tag-pick" data-v="${esc(t)}">#${esc(t)}</button>`).join('');
+    return `<div class="w-tag-mine">${chips}</div><div class="w-tag-sug">${sug}</div>`;
+  }
+
+  function qHTML(q) {
+    const label = `<span class="w-label">${esc(q.label)}${q.note ? `<small>${esc(q.note)}</small>` : ''}</span>`;
+    if (q.text) return `<div class="w-q">${label}
+        <input class="w-short" data-text="${q.k}" maxlength="${q.text}" placeholder="${esc(q.placeholder || '')}" value="${esc(draft[q.k] || '')}" autocomplete="off" enterkeyhint="done">
+      </div>`;
+    if (q.tags) return `<div class="w-q">${label}
+        <div class="w-tag-add"><span aria-hidden="true">#</span><input id="w-tag" maxlength="12" placeholder="직접 만들기 (한글·영문·숫자)" autocomplete="off" enterkeyhint="done"><button type="button" data-act="tag-add">추가</button></div>
+        <p class="w-tag-err" hidden></p>
+        <div class="w-tagbox">${tagChipsHTML()}</div>
+      </div>`;
+    return `<div class="w-q${q.big ? ' big' : ''}">${label}
+        <div class="w-opts${q.meter ? ' w-meter' : ''}">${q.opts.map(o => optHTML(q, o)).join('')}</div>
+        ${q.meter ? `<small class="w-meter-word" data-word="${q.k}">${esc(meterWord(q))}</small>` : ''}
+      </div>`;
   }
 
   function starsHTML() {
@@ -420,12 +500,12 @@ window.Reviews = (() => {
     const existing = await mine(cafe.id).catch(() => null);
     before = existing?.good_for || [];
     draft = { rating: existing?.rating || 0, body: existing?.body || '' };
-    QS.forEach(q => { draft[q.k] = existing?.[q.k] ?? (q.multi ? [] : null); });
+    QS.forEach(q => { draft[q.k] = existing?.[q.k] ?? blank(q); });
+    draft.tags = tagsOf(existing).slice(0, MAX_TAGS);
+    // 추천 태그: 이 카페에 다른 사람들이 많이 쓴 것
+    const others = await listFor(cafe.id).catch(() => []);
+    sugTags = tally(others.flatMap(tagsOf)).slice(0, 8).map(([t]) => t);
 
-    const qHTML = q => `<div class="w-q${q.big ? ' big' : ''}">
-          <span class="w-label">${esc(q.label)}${q.note ? `<small>${esc(q.note)}</small>` : ''}</span>
-          <div class="w-opts">${q.opts.map(o => optHTML(q, o)).join('')}</div>
-        </div>`;
     // 맨 앞 질문(카공·느좋)은 늘 보이고, 공간·시간·메뉴·분위기는 접어 둠. 이미 고른 게 있는 칸만 펼침
     const [top, ...more] = sections();
     const secs = more.map(s => `<details class="w-sec" data-keys="${s.qs.map(q => q.k).join(' ')}"${s.qs.some(picked) ? ' open' : ''}>
@@ -465,11 +545,21 @@ window.Reviews = (() => {
     Q.forEach(q => q.group ? out.push({ title: q.group, qs: [] }) : out.at(-1).qs.push(q));
     return out;
   }
-  const picked = q => q.multi ? (draft[q.k]?.length || 0) > 0 : draft[q.k] !== null && draft[q.k] !== undefined;
+  const picked = q => isArr(q) ? (draft[q.k]?.length || 0) > 0 : q.text ? !!draft[q.k]?.trim() : draft[q.k] !== null && draft[q.k] !== undefined;
   const secCount = qs => { const n = qs.filter(picked).length; return `<em class="w-sec-n"${n ? '' : ' hidden'}>${n}개 골랐어요</em>`; };
 
+  // 고른 게 바뀌면: 그 칸 제목의 "N개 골랐어요"와 올리기 버튼 다시
+  function touched(el) {
+    const sec = el.closest('.w-sec');
+    if (sec) {
+      const keys = sec.dataset.keys.split(' ');
+      sec.querySelector('.w-sec-n').outerHTML = secCount(QS.filter(x => keys.includes(x.k)));
+    }
+    refreshSend();
+  }
+
   function extras() {
-    return QS.filter(q => q.multi ? draft[q.k]?.length : draft[q.k] !== null && draft[q.k] !== undefined).length
+    return QS.filter(picked).length
       + (draft.body?.trim() ? 1 : 0);
   }
 
@@ -599,15 +689,36 @@ window.Reviews = (() => {
       p.querySelectorAll(`.opt[data-k="${k}"]`).forEach(x => {
         const xv = JSON.parse(x.dataset.v);
         const on = q.multi ? draft[k].includes(xv) : draft[k] === xv;
-        x.classList.toggle('on', on);
+        x.classList.toggle('on', on || (q.meter && draft[k] !== null && xv <= draft[k]));
         x.setAttribute('aria-pressed', on);
       });
-      const sec = b.closest('.w-sec');
-      if (sec) {
-        const keys = sec.dataset.keys.split(' ');
-        sec.querySelector('.w-sec-n').outerHTML = secCount(QS.filter(x => keys.includes(x.k)));
-      }
-      refreshSend();
+      if (q.meter) p.querySelector(`[data-word="${k}"]`).textContent = meterWord(q);
+      touched(b);
+      return;
+    }
+
+    if (act === 'tag-add' || act === 'tag-pick') {
+      const inp = $('#w-tag');
+      const t = String(act === 'tag-pick' ? b.dataset.v : inp.value).replace(/^#+/, '').replace(/\s+/g, '');
+      const err = p.querySelector('.w-tag-err');
+      const say = m => { err.textContent = m; err.hidden = !m; };
+      if (!t) return inp.focus();
+      if (!TAG_RE.test(t)) return say('태그는 한글·영문·숫자로 12자까지 쓸 수 있어요');
+      if ((draft.tags || []).some(x => x.toLowerCase() === t.toLowerCase())) { inp.value = ''; return say(''); }
+      if ((draft.tags || []).length >= MAX_TAGS) return say(`태그는 ${MAX_TAGS}개까지예요. 하나 빼고 넣어 주세요`);
+      draft.tags = [...(draft.tags || []), t];
+      if (act === 'tag-add') inp.value = '';
+      say('');
+      p.querySelector('.w-tagbox').innerHTML = tagChipsHTML();
+      touched(p.querySelector('.w-tagbox'));
+      return;
+    }
+    if (act === 'tag-del') {
+      draft.tags = (draft.tags || []).filter(x => x !== b.dataset.v);
+      const box = p.querySelector('.w-tagbox');
+      box.innerHTML = tagChipsHTML();
+      p.querySelector('.w-tag-err').hidden = true;
+      touched(box);
       return;
     }
 
@@ -621,7 +732,7 @@ window.Reviews = (() => {
     if (act === 'send') {
       if (!draft.rating) return;
       const row = { rating: draft.rating, body: draft.body?.trim() || null };
-      QS.forEach(q => { row[q.k] = q.multi ? (draft[q.k] || []) : (draft[q.k] ?? null); });
+      QS.forEach(q => { row[q.k] = isArr(q) ? (draft[q.k] || []) : q.text ? (draft[q.k]?.trim() || null) : (draft[q.k] ?? null); });
       b.disabled = true;
       b.textContent = '올리는 중';
       try {
@@ -642,6 +753,20 @@ window.Reviews = (() => {
         refreshSend();
       }
     }
+  });
+
+  // 짧은 글 칸(이거 드세요)
+  document.addEventListener('input', e => {
+    const k = e.target.dataset?.text;
+    if (!k || !panel().contains(e.target)) return;
+    draft[k] = e.target.value;
+    touched(e.target);
+  });
+  // 해시태그 칸에서 엔터(한글 조합 중이 아닐 때) = 추가
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    if (e.target.id === 'w-tag') { e.preventDefault(); panel().querySelector('[data-act="tag-add"]')?.click(); }
+    else if (e.target.dataset?.text) { e.preventDefault(); e.target.blur(); }
   });
 
   document.addEventListener('input', e => {

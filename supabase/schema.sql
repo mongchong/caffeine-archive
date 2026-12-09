@@ -108,6 +108,40 @@ alter table public.reviews add column if not exists price smallint;
 alter table public.reviews drop constraint if exists reviews_price_check;
 alter table public.reviews add constraint reviews_price_check check (price between 1 and 3);
 
+-- 글로 그린 사진: 층, 자리 종류, 빛, 와이파이, 화장실, 이거 드세요, 해시태그
+-- 해시태그는 한 후기에 5개, 하나에 12자, 한글·영문·숫자만 (공개되는 글이라 짧게 제한)
+create or replace function public.valid_tags(t text[])
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select cardinality(t) <= 5 and coalesce(bool_and(x ~ '^[가-힣A-Za-z0-9]{1,12}$'), true) from unnest(t) as x;
+$$;
+
+alter table public.reviews add column if not exists floors     text[] not null default '{}';
+alter table public.reviews add column if not exists seat_types text[] not null default '{}';
+alter table public.reviews add column if not exists light      smallint;   -- 1 햇살 가득 · 2 은은 · 3 어두운 편
+alter table public.reviews add column if not exists wifi       smallint;   -- 1 없음 · 2 그럭저럭 · 3 빠름
+alter table public.reviews add column if not exists restroom   smallint;   -- 1 매장 안 · 2 건물 공용 · 3 없음
+alter table public.reviews add column if not exists must_try   text;
+alter table public.reviews add column if not exists tags       text[] not null default '{}';
+
+alter table public.reviews drop constraint if exists reviews_floors_check;
+alter table public.reviews add constraint reviews_floors_check check (floors <@ array['b1','f1','f2','f3','roof']);
+alter table public.reviews drop constraint if exists reviews_seat_types_check;
+alter table public.reviews add constraint reviews_seat_types_check check (seat_types <@ array['window','bar','sofa','large','solo','outdoor']);
+alter table public.reviews drop constraint if exists reviews_light_check;
+alter table public.reviews add constraint reviews_light_check check (light between 1 and 3);
+alter table public.reviews drop constraint if exists reviews_wifi_check;
+alter table public.reviews add constraint reviews_wifi_check check (wifi between 1 and 3);
+alter table public.reviews drop constraint if exists reviews_restroom_check;
+alter table public.reviews add constraint reviews_restroom_check check (restroom between 1 and 3);
+alter table public.reviews drop constraint if exists reviews_must_try_check;
+alter table public.reviews add constraint reviews_must_try_check check (char_length(must_try) <= 20);
+alter table public.reviews drop constraint if exists reviews_tags_check;
+alter table public.reviews add constraint reviews_tags_check check (public.valid_tags(tags));
+
 alter table public.reviews enable row level security;
 
 drop policy if exists "read own"   on public.reviews;
@@ -131,6 +165,7 @@ create view public.reviews_public as
   select r.id, r.cafe_id, r.created_at, r.rating,
          r.good_for, r.seats, r.noise, r.outlets, r.time_limit, r.close_at,
          r.dessert, r.roasting, r.price, r.quirk, r.styles, r.body,
+         r.floors, r.seat_types, r.light, r.wifi, r.restroom, r.must_try, r.tags,
          p.nickname, p.mark
   from public.reviews r
   join public.profiles p on p.id = r.user_id;
