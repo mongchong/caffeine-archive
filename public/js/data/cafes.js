@@ -96,6 +96,13 @@ window.Cafes = (() => {
     return [...byName, ...byAddr.filter(c => !seen.has(c.id))];
   }
 
+  // 주소에 글자가 들어간 카페 (운영자가 주소로 자리를 찾을 때 같은 길 카페를 봄)
+  async function byAddress(text, limit = 300) {
+    if (!LIVE) return (await demoData()).cafes.filter(c => (c.address || '').includes(text)).map(withStats);
+    const pat = '%' + text.replace(/[%_\\]/g, ch => '\\' + ch) + '%';
+    return run(view(await dbc()).ilike('address', pat).limit(limit));
+  }
+
   async function byId(id) {
     if (!LIVE) {
       const c = (await demoData()).cafes.find(x => x.id === id);
@@ -132,5 +139,5 @@ window.Cafes = (() => {
     if (error) throw error;
   }
 
-  return { live: LIVE, reload, stations, classified, inBox, atStation, search, byId, byIds, setTypes, setHidden };
+  return { live: LIVE, reload, stations, classified, inBox, atStation, search, byAddress, byId, byIds, setTypes, setHidden };
 })();
