@@ -167,3 +167,6 @@
 .about-pair p { display: flex; align-items: center; gap: 9px; }
 .about-pair p + p { margin-top: 7px; }
 .about-src { margin-top: 23px; padding-top: 11px; border-top: 1px dashed var(--ink-soft); font-size: calc(11.5px * var(--fs)) !important; line-height: 1.55 !important; color: var(--ink-soft); }
+
+/* 설정 안 글 속 버튼(내 위치 다시 허용하는 방법) */
+.linkish { padding: 0; font: inherit; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

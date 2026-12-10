@@ -146,15 +146,41 @@ handle.addEventListener('keydown', e => {
 });
 
 // 내 위치
+// 설정에서 끌 수 있음(이 기기 localStorage). 끄면 묻지도 쓰지도 않고 처음 화면은 홍대입구
+// 브라우저 권한은 사이트가 끄거나 켤 수 없어서, 이건 이 사이트가 위치를 쓸지 말지만 정함
+const LOC_KEY = 'caffeine-loc';
+function locOn() {
+  try { return localStorage.getItem(LOC_KEY) !== 'off'; } catch { return true; }
+}
+async function locDenied() {
+  try { return (await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'denied'; }
+  catch { return false; }   // 권한 조회가 안 되는 브라우저는 그냥 물어봄
+}
+function setLocation(on) {
+  try { on ? localStorage.removeItem(LOC_KEY) : localStorage.setItem(LOC_KEY, 'off'); } catch {}
+  if (!on) {
+    stopWatch?.();
+    map.stopLocate();
+    state.here = null;
+    me?.remove();
+    me = null;
+    return;
+  }
+  locateNow();
+}
 // 위치를 거부해 뒀으면 브라우저가 다시 묻지 않아서, 다시 허용하는 방법을 보여 줌
-$('#locate').addEventListener('click', async () => {
+async function locateNow() {
   if (!navigator.geolocation) return Reviews.toast('이 브라우저는 위치를 못 알려 줘요');
-  try {
-    if ((await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'denied') return showLocateHelp();
-  } catch { /* 권한 조회가 안 되는 브라우저는 그냥 물어봄 */ }
+  if (await locDenied()) return showLocateHelp();
   map.locate({ enableHighAccuracy: true, maximumAge: 60000 });
+}
+$('#locate').addEventListener('click', () => {
+  if (!locOn()) return Reviews.toast('설정에서 내 위치를 꺼 두셨어요');
+  locateNow();
 });
+Object.assign(window.App, { locOn, locDenied, setLocation, locateHelp: () => showLocateHelp() });
 map.on('locationfound', e => {
+  if (!locOn()) return;
   // 로고를 눌렀을 때도 이 위치로
   if (state.stations.length && stationArea().contains(e.latlng)) state.here = e.latlng;
   showMe(e.latlng);
@@ -183,8 +209,9 @@ map.getContainer().addEventListener('wheel', () => { touched = true; }, { passiv
 function stationArea() {
   return L.latLngBounds(state.stations.map(s => [s.lat, s.lng])).pad(0.05);
 }
+let stopWatch = null;
 function locateAtStart() {
-  if (!navigator.geolocation || !state.stations.length) return;
+  if (!navigator.geolocation || !state.stations.length || !locOn()) return;
   const area = stationArea();
   let best = Infinity;
   const id = navigator.geolocation.watchPosition(p => {
@@ -201,7 +228,8 @@ function locateAtStart() {
   // 거부하면 그만, 잠깐 못 받은 건(바뀌는 중에 한 번씩 남) 무시하고 계속 지켜봄
   }, e => { if (e.code === 1) stop(); }, { enableHighAccuracy: true, maximumAge: 60000 });
   const timer = setTimeout(stop, WATCH_MS);
-  function stop() { clearTimeout(timer); navigator.geolocation.clearWatch(id); }
+  function stop() { clearTimeout(timer); navigator.geolocation.clearWatch(id); stopWatch = null; }
+  stopWatch = stop;
 }
 map.on('locationerror', e => {
   if (e.code === 1) return showLocateHelp();
