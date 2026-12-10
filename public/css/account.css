@@ -364,6 +364,10 @@ body[data-picking] #to-top { display: none !important; }
 }
 .req-where { margin: 0; font-size: calc(13.5px * var(--fs)); }
 .req-where button { margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; color: var(--ink-soft); }
+/* 지도에서 고르기 (선택) */
+.req-pick { padding: 8px 13px 9px; border: 1.5px dashed var(--ink); font-weight: 700; font-size: calc(13.5px * var(--fs)); }
+.req-pick:active { background: var(--paper-2); }
+.pick-bar p small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: calc(12.5px * var(--fs)); }
 .req-near {
   padding: 11px 12px 12px;
   border: 1.5px solid var(--ink);
@@ -406,13 +410,16 @@ body[data-picking] #to-top { display: none !important; }
 .inb-name { display: block; margin-top: 7px; font-size: calc(15px * var(--fs)); }
 .inb-note { margin: 4px 0 0; font-size: calc(13px * var(--fs)); line-height: 1.45; }
 .inb-act { display: flex; gap: 6px; margin-top: 10px; }
-.inb-act button {
+.inb-act button, .inb-act .inb-link {
   padding: 6px 9px 7px;
+  color: var(--ink);
+  text-decoration: none;
   border: 1.5px solid var(--ink);
   font-size: calc(12.5px * var(--fs));
   font-weight: 700;
 }
-.inb-act button:first-child { margin-right: auto; border-style: dashed; }
+.inb-act button:first-child, .inb-act .inb-link { margin-right: auto; border-style: dashed; }
+.inb-addr { margin: 3px 0 0; font-size: calc(13px * var(--fs)); color: var(--ink-soft); }
 .inb-act .ok { background: var(--ink); color: var(--paper); }
 .inb-act .no { color: var(--mood); }
 

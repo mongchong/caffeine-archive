@@ -1,5 +1,6 @@
 // 카페 추가 요청 · 이슈 신고 · 운영자 알림함
-//   추가 요청: 지도 가운데 핀으로 위치 고르기 → 이름·메모 → 보내기 (근처에 비슷한 카페가 있으면 먼저 보여 줌)
+//   추가 요청: 이름·주소·메모 칸 + 지도 가운데 핀으로 위치 고르기(선택). 주소나 위치 중 하나는 있어야 함
+//             위치를 고르면 근처 비슷한 카페를 먼저 보여 줌. 주소만 온 건 운영자가 승인할 때 위치를 정함
 //   이슈 신고: 카페 화면에서 문 닫았어요 / 카페가 아니에요 / 정보가 틀려요
 //   운영자: 상단 "알림"에서 기다리는 요청을 보고 승인·거부 (supabase/requests.sql)
 // 카카오·네이버 장소 검색은 약관상 저장할 수 없어서 이름과 위치는 사람이 직접 넣음
@@ -8,6 +9,7 @@ window.Requests = (() => {
   const LS = 'caffeine-demo-requests';
   const MAX_NAME = 30;
   const MAX_NOTE = 100;
+  const MAX_ADDR = 100;
   const KINDS = { closed: '문 닫았어요', not_cafe: '카페가 아니에요', other: '정보가 틀려요' };
   const REASONS = { abuse: '욕설·비하가 있어요', ad: '광고·홍보예요', unrelated: '이 카페와 상관없어요', privacy: '개인정보가 담겼어요', other: '그 밖의 문제' };
   const LS_RR = 'caffeine-demo-review-reports';
@@ -100,7 +102,7 @@ window.Requests = (() => {
     if (error) throw error;
   }
 
-  async function decide(id, ok) {
+  async function decide(id, ok, at) {
     if (!LIVE) {
       const a = demo.all();
       const r = a.find(x => x.id === id);
@@ -108,7 +110,7 @@ window.Requests = (() => {
       return;
     }
     const db = await Reviews.db();
-    const { error } = await db.rpc('decide_request', { p_id: id, p_ok: ok });
+    const { error } = await db.rpc('decide_request', { p_id: id, p_ok: ok, ...(at ? { p_lat: at.lat, p_lng: at.lng } : {}) });
     if (error) throw error;
   }
 
@@ -117,32 +119,40 @@ window.Requests = (() => {
     if (/own review/.test(m)) return '내 후기는 신고할 수 없어요. 고치거나 지워 주세요.';
     if (/too many requests/.test(m)) return '기다리는 요청이 많아요. 운영자가 확인한 뒤에 다시 보내 주세요.';
     if (err?.code === '23505') return '이미 같은 신고를 보냈어요. 운영자가 확인할 때까지 기다려 주세요.';
-    if (/lat|lng|check/.test(m)) return '서울 안의 위치만 요청할 수 있어요.';
+    if (/need location/.test(m)) return '위치를 먼저 정해 주세요.';
+    if (/out of range|lat|lng/.test(m)) return '서울 안의 위치만 요청할 수 있어요.';
+    if (/address|shape|check/.test(m)) return '이름과, 주소나 위치 중 하나를 넣어 주세요.';
     if (/cafe_requests|review_reports|schema cache|42P01/.test(m + err?.code)) return 'DB 설정이 아직이에요. Supabase에서 requests.sql을 실행해 주세요.';
     return '보내지 못했어요. 잠시 뒤 다시 해 주세요.';
   }
 
-  // ---------- 추가 요청: 위치 고르기 ----------
-  let picking = null;   // { name }
-  let picked = null;    // { lat, lng, name, note, near: [] }
+  // ---------- 추가 요청 ----------
+  let picking = null;   // { admin: 요청 }이면 운영자가 승인할 위치 고르기
+  let picked = null;    // { name, address, note, lat, lng, near: [] }
 
   function openAdd(name = '') {
-    Reviews.member({}, () => startPick(String(name).trim().slice(0, MAX_NAME)));
+    Reviews.member({}, () => {
+      picked = { name: String(name).trim().slice(0, MAX_NAME), address: '', note: '', lat: null, lng: null, near: [] };
+      showAddForm();
+    });
   }
 
-  function startPick(name) {
+  function startPick(opts = {}) {
     Reviews.close();
     window.closeCafe?.(false);
-    picking = { name };
-    if (map.getZoom() < 17) map.setZoom(17);
+    picking = opts;
+    if (opts.at) map.setView([opts.at.lat, opts.at.lng], 18);
+    else if (map.getZoom() < 17) map.setZoom(17);
     document.body.dataset.picking = '1';
     const ui = document.createElement('div');
     ui.id = 'pick-ui';
+    const what = opts.admin ? `<b>${esc(opts.admin.name)}</b> 자리에 <b>가운데 핀</b>을 맞춰 주세요${opts.admin.address ? `<small>${esc(opts.admin.address)}</small>` : ''}`
+      : '지도를 움직여서 <b>가운데 핀</b>을 카페 자리에 맞춰 주세요';
     ui.innerHTML = `
       <div class="pick-pin" aria-hidden="true"><i></i></div>
       <div class="pick-bar" role="dialog" aria-label="카페 위치 고르기">
-        <p>지도를 움직여서 <b>가운데 핀</b>을 카페 자리에 맞춰 주세요</p>
-        <div><button type="button" data-pick="cancel">그만두기</button><button type="button" class="pick-ok" data-pick="ok">여기예요</button></div>
+        <p>${what}</p>
+        <div><button type="button" data-pick="cancel">${opts.admin ? '알림으로' : '돌아가기'}</button><button type="button" class="pick-ok" data-pick="ok">${opts.admin ? '여기로 승인' : '여기예요'}</button></div>
       </div>`;
     document.body.appendChild(ui);
   }
@@ -150,7 +160,15 @@ window.Requests = (() => {
   function endPick() {
     $('#pick-ui')?.remove();
     delete document.body.dataset.picking;
+    const was = picking;
     picking = null;
+    return was;
+  }
+
+  function cancelPick() {
+    const was = endPick();
+    if (was?.admin) return openInbox();
+    if (picked) showAddForm();
   }
 
   // 고른 자리 50m 안의 카페 (혹시 이미 있는 카페인지)
@@ -165,19 +183,32 @@ window.Requests = (() => {
 
   async function confirmPick() {
     const c = map.getCenter();
-    const name = picking?.name || '';
-    endPick();
-    picked = { lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6), name, note: '', near: await nearby(c.lat, c.lng) };
+    const at = { lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) };
+    const was = endPick();
+    if (was?.admin) return approveAt(was.admin, at);
+    if (!picked) return;
+    Object.assign(picked, at, { near: await nearby(at.lat, at.lng) });
     showAddForm();
+  }
+
+  // 지금 칸에 적힌 걸 picked에 (위치 고르러 갔다 와도 그대로 남게)
+  function keepFields() {
+    if (!picked) return;
+    picked.name = $('#req-name')?.value ?? picked.name;
+    picked.address = $('#req-addr')?.value ?? picked.address;
+    picked.note = $('#req-note')?.value ?? picked.note;
   }
 
   function addFormHTML() {
     const p = picked;
     const near = p.near.length ? `
       <div class="req-near">
-        <p>이 근처에 이런 카페가 있어요. 혹시 이 중에 있나요?</p>
+        <p>고른 자리 근처에 이런 카페가 있어요. 혹시 이 중에 있나요?</p>
         ${p.near.map(c => `<button type="button" class="req-near-c" data-req-open="${esc(c.id)}">${esc(c.name)} ›</button>`).join('')}
       </div>` : '';
+    const where = p.lat != null
+      ? `<p class="req-where">골랐어요 <button type="button" data-req="pick">다시 고르기</button> <button type="button" data-req="unpick">빼기</button></p>`
+      : `<button type="button" class="req-pick" data-req="pick">지도에서 고르기</button>`;
     return `
       <header class="w-head">
         <button type="button" class="w-x" data-act="close" aria-label="닫기">×</button>
@@ -185,13 +216,15 @@ window.Requests = (() => {
         <h2>지도에 없는 카페</h2>
       </header>
       <div class="w-body">
-        ${near}
         <label class="req-f"><span class="w-label">카페 이름 <small class="req">필수</small></span>
           <input id="req-name" maxlength="${MAX_NAME}" value="${esc(p.name)}" placeholder="간판에 적힌 이름" autocomplete="off"></label>
-        <div class="req-f"><span class="w-label">위치</span>
-          <p class="req-where">골랐어요 <button type="button" data-req="repick">다시 고르기</button></p></div>
+        <label class="req-f"><span class="w-label">주소 <small>주소나 지도 위치 중 하나는 꼭</small></span>
+          <input id="req-addr" maxlength="${MAX_ADDR}" value="${esc(p.address)}" placeholder="예: 서울 마포구 와우산로 21 2층" autocomplete="off"></label>
+        <div class="req-f"><span class="w-label">지도 위치 <small>알면 더 빨리 올라가요</small></span>
+          ${where}</div>
+        ${near}
         <label class="req-f"><span class="w-label">메모 <small>안 써도 돼요</small></span>
-          <input id="req-note" maxlength="${MAX_NOTE}" value="${esc(p.note)}" placeholder="예: 2층이에요, 간판이 작아요" autocomplete="off"></label>
+          <input id="req-note" maxlength="${MAX_NOTE}" value="${esc(p.note)}" placeholder="예: 골목 안쪽이에요, 간판이 작아요" autocomplete="off"></label>
         <p class="w-hint">운영자가 확인하면 지도에 올라가요.</p>
       </div>
       <footer class="w-foot">
@@ -203,6 +236,21 @@ window.Requests = (() => {
   function showAddForm() {
     Reviews.show(addFormHTML(), 'req-add');
     if (!picked.name) $('#req-name')?.focus();
+  }
+
+  // 운영자: 주소만 온 요청은 지도에서 위치를 정해서 승인 (위치가 있는 것도 옮겨서 승인 가능)
+  async function approveAt(r, at) {
+    try {
+      await decide(r.id, true, at);
+      inbox = inbox.filter(x => x !== r);
+      Reviews.toast('승인했어요. 지도에 올라갔어요');
+      refreshBell();
+      refreshView();
+    } catch (er) {
+      console.error(er);
+      Reviews.toast(explain(er));
+    }
+    lookMarker?.remove();
   }
 
   // ---------- 이슈 신고 ----------
@@ -320,12 +368,16 @@ window.Requests = (() => {
     if (r.kind === 'review') return reviewItemHTML(r);
     const who = `<small>${esc(r.nickname || '탈퇴한 사람')} · ${when(r.created_at)}</small>`;
     const note = r.note ? `<p class="inb-note">${esc(r.note)}</p>` : '';
+    // 주소만 온 요청은 위치가 없어서, 카카오맵에서 주소를 찾아 보고 지도에서 자리를 정해 승인
     if (r.kind === 'add') return `<li class="inb">
       <div class="inb-top"><i class="inb-k add">추가 요청</i>${who}</div>
-      <b class="inb-name">${esc(r.name)}</b>${note}
+      <b class="inb-name">${esc(r.name)}</b>
+      ${r.address ? `<p class="inb-addr">${esc(r.address)}</p>` : ''}${note}
       <div class="inb-act">
-        <button type="button" data-inb="look" data-id="${r.id}">지도에서 보기</button>
-        <button type="button" class="ok" data-inb="ok" data-id="${r.id}">승인</button>
+        ${r.lat != null ? `<button type="button" data-inb="look" data-id="${r.id}">지도에서 보기</button>
+        <button type="button" class="ok" data-inb="ok" data-id="${r.id}">승인</button>`
+        : `<a class="inb-link" href="https://map.kakao.com/?q=${encodeURIComponent(r.address || r.name)}" target="_blank" rel="noopener">주소 찾아보기</a>
+        <button type="button" class="ok" data-inb="place" data-id="${r.id}">위치 정해 승인</button>`}
         <button type="button" class="no" data-inb="no" data-id="${r.id}">거부</button>
       </div></li>`;
     const hides = r.kind !== 'other';
@@ -374,7 +426,7 @@ window.Requests = (() => {
     if (rr) return openReviewReport(rr.dataset.rvReport, rr.dataset.who);
 
     const pk = e.target.closest('[data-pick]');
-    if (pk) return pk.dataset.pick === 'ok' ? confirmPick() : endPick();
+    if (pk) return pk.dataset.pick === 'ok' ? confirmPick() : cancelPick();
 
     const p = $('#panel');
     if (!p.contains(e.target)) return;
@@ -405,16 +457,24 @@ window.Requests = (() => {
       const act = rb.dataset.req;
       const err = p.querySelector('.w-err');
       const fail = m => { if (err) { err.textContent = m; err.hidden = false; } else Reviews.toast(m); };
-      if (act === 'repick') {
-        picked.name = $('#req-name').value; picked.note = $('#req-note').value;
-        return startPick(picked.name);
+      if (act === 'pick') {
+        keepFields();
+        return startPick(picked.lat != null ? { at: picked } : {});
+      }
+      if (act === 'unpick') {
+        keepFields();
+        Object.assign(picked, { lat: null, lng: null, near: [] });
+        return showAddForm();
       }
       if (act === 'send-add') {
-        const name = $('#req-name').value.trim();
+        keepFields();
+        const name = picked.name.trim(), address = picked.address.trim();
         if (!name) { $('#req-name').focus(); return fail('카페 이름을 적어 주세요.'); }
+        if (!address && picked.lat == null) { $('#req-addr').focus(); return fail('주소를 적거나 지도에서 위치를 골라 주세요.'); }
         rb.disabled = true;
         try {
-          await send({ kind: 'add', name, lat: picked.lat, lng: picked.lng, note: $('#req-note').value.trim() || null });
+          await send({ kind: 'add', name, address: address || null, lat: picked.lat, lng: picked.lng, note: picked.note.trim() || null });
+          picked = null;
           Reviews.close();
           Reviews.toast('보냈어요. 운영자가 확인하면 지도에 올라가요');
           refreshBell();
@@ -454,6 +514,7 @@ window.Requests = (() => {
       if (!r) return;
       const act = ib.dataset.inb;
       if (act === 'look') return look(r.lat, r.lng);
+      if (act === 'place') return startPick({ admin: r, at: r.lat != null ? r : null });
       if (act === 'cafe') { Reviews.close(); return openCafe(r.cafe_id); }
       const ok = act === 'ok';
       if (isRv) {
@@ -500,7 +561,7 @@ window.Requests = (() => {
 
   // 메모·이름 칸에서 엔터는 보내기 대신 키보드만 닫음 (한글 조합 중 실수 방지)
   document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && (e.target.id === 'req-name' || e.target.id === 'req-note')) { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Enter' && ['req-name', 'req-addr', 'req-note'].includes(e.target.id)) { e.preventDefault(); e.target.blur(); }
   });
 
   return { openAdd, openReport, openInbox, refreshBell, isAdmin };

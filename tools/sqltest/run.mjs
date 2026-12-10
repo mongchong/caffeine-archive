@@ -94,6 +94,22 @@ await q(`select public.decide_request(${closed.id}, true)`);
 ok('비상 경로: 대시보드에서 문 닫음 승인 → 숨김', (await q(`select hidden from public.cafes where id='c2'`))[0].hidden === true);
 ok('숨긴 카페는 공개 뷰에서 빠짐', (await as(null, () => q(`select count(*)::int n from public.cafes_public where id = 'c2'`)))[0].n === 0);
 await expectErr('이미 처리한 요청 다시', () => as(A, () => q(`select public.decide_request(${closed.id}, false)`)), /no such request/);
+// 주소로 추가 요청 (위치 없이도 됨, 승인할 때 운영자가 위치를 정함)
+await as(B, () => ex(`insert into public.cafe_requests (kind, name, address) values ('add', '주소카페', '서울 성동구 성수이로 1')`));
+ok('주소만으로 추가 요청', (await q(`select count(*)::int n from public.cafe_requests where name = '주소카페' and lat is null`))[0].n === 1);
+await expectErr('주소도 위치도 없는 추가 요청', () => as(B, () => ex(`insert into public.cafe_requests (kind, name) values ('add', '빈카페')`)), /check/);
+await expectErr('위도만 있는 추가 요청', () => as(B, () => ex(`insert into public.cafe_requests (kind, name, lat) values ('add', '반쪽', 37.55)`)), /check/);
+await expectErr('신고에 주소 넣기', () => as(B, () => ex(`insert into public.cafe_requests (kind, cafe_id, address) values ('other', 'c1', '어딘가')`)), /check/);
+await expectErr('주소 100자 넘음', () => as(B, () => ex(`insert into public.cafe_requests (kind, name, address) values ('add', '긴주소', '${'가'.repeat(101)}')`)), /check/);
+const addr = (await as(A, () => q(`select public.admin_requests() j`)))[0].j.find(r => r.name === '주소카페');
+ok('관리자 목록에 주소', addr?.address === '서울 성동구 성수이로 1' && addr.lat === null);
+await expectErr('위치 없이 주소 요청 승인', () => as(A, () => q(`select public.decide_request(${addr.id}, true)`)), /need location/);
+await expectErr('승인 위치가 서울 밖', () => as(A, () => q(`select public.decide_request(${addr.id}, true, 35.1, 129.0)`)), /out of range/);
+await expectErr('승인 위치 반쪽', () => as(A, () => q(`select public.decide_request(${addr.id}, true, 37.5448, null)`)), /both/);
+await expectErr('일반 사용자가 위치 넣어 승인', () => as(B, () => q(`select public.decide_request(${addr.id}, true, 37.5448, 127.0558)`)), /not admin/);
+const aid = (await as(A, () => q(`select public.decide_request(${addr.id}, true, 37.5448, 127.0558) id`)))[0].id;
+const ac = (await q(`select * from public.cafes where id = $1`, [aid]))[0];
+ok('위치 정해 승인 → 주소·역 들어간 새 카페', ac && ac.address === '서울 성동구 성수이로 1' && ac.station_id === 'st1' && Math.abs(ac.lat - 37.5448) < 1e-9, JSON.stringify({ a: ac?.address, st: ac?.station_id }));
 for (let i = 0; i < 5; i++) await as(C, () => ex(`insert into public.cafe_requests (kind, name, lat, lng) values ('add','도배${i}',37.55,127.05)`));
 await expectErr('추가 요청 6번째', () => as(C, () => ex(`insert into public.cafe_requests (kind, name, lat, lng) values ('add','도배6',37.55,127.05)`)), /too many/);
 

@@ -29,7 +29,7 @@
 카페 추가 요청 · 이슈 신고
 
 ```sql
-select r.id, r.kind, coalesce(r.name, c.name) as 카페, r.note as 메모, p.nickname as 보낸사람,
+select r.id, r.kind, coalesce(r.name, c.name) as 카페, r.address as 주소, r.note as 메모, p.nickname as 보낸사람,
        r.created_at, r.lat, r.lng, r.cafe_id
 from public.cafe_requests r
 left join public.cafes c on c.id = r.cafe_id
@@ -40,6 +40,7 @@ order by r.created_at;
 
 - kind: `add` 추가 / `closed` 문 닫음 / `not_cafe` 카페 아님 / `other` 정보가 틀림
 - 추가 요청 위치 보기: `https://map.kakao.com/link/map/요청,위도,경도` (lat, lng 값을 넣어 브라우저에서 열기)
+- 주소만 온 추가 요청(lat이 비어 있음)은 승인할 때 위치를 같이 넣어야 함. 주소를 카카오맵에서 찾아 자리를 우클릭(휴대폰은 길게 누르기) → 위도·경도 확인
 
 신고된 후기 (후기 하나에 한 줄)
 
@@ -65,6 +66,9 @@ order by min(rp.created_at);
 ```sql
 -- 카페 요청 승인: add → 지도에 새 카페(가까운 역·도보 자동), closed·not_cafe → 카페 숨김, other → 확인 표시만
 select public.decide_request(12, true);
+
+-- 주소만 온 추가 요청 승인: 위도, 경도를 같이 (요청한 위치를 고쳐서 올릴 때도 이렇게)
+select public.decide_request(13, true, 37.5448, 127.0558);
 
 -- 카페 요청 거부
 select public.decide_request(12, false);
