@@ -37,6 +37,7 @@
 - 개인정보처리방침 `public/privacy.html` (실제 저장하는 것만 적음. 저장 항목이 바뀌면 같이 고치기). 로그인 창·설정·README에서 링크
 - 카페인 아카이브 아이콘·`site.webmanifest`·링크 미리보기 `assets/og.png`(1200×630). og 태그는 사이트 공통이라 카페별 미리보기는 안 됨 → 공유할 때 글로 카페 이름·역을 같이 보냄
 - 보안 헤더·외부 라이브러리: `public/_headers`(Cloudflare Pages가 읽는 CSP 등), `public/vendor/`(Leaflet·supabase-js 고정 버전, 받은 곳·해시는 `vendor/README.md`)
+- 의견·오류 보내기(`me.js` `feedbackHTML`, 설정 › 안내와 앱 소개에서): 운영자 메일(`MAIL`)로 mailto + 주소 복사. 사이트엔 저장 안 함. 메일 주소를 바꾸면 privacy.html 8번·README도
 - 설정: 내 위치 켜기·끄기, 글씨 크기 4단계(`html[data-fs]`, CSS의 `--fs` 배수, 이 기기 localStorage). 헤더·지도 핀은 고정 크기
 
 ## 지켜야 할 것

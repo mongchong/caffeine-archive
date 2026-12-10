@@ -166,6 +166,11 @@
 .about-pair { padding: 11px 13px 12px; border: 2px solid var(--ink); background: var(--paper-2); box-shadow: 3px 3px 0 var(--ink); transform: rotate(-.5deg); }
 .about-pair p { display: flex; align-items: center; gap: 9px; }
 .about-pair p + p { margin-top: 7px; }
+.fb-tips { margin: 6px 0 0; padding-left: 19px; font-size: calc(14px * var(--fs)); line-height: 1.75; }
+.fb-mail { display: inline-block; margin: 17px 0 4px; padding: 10px 22px 11px; background: var(--ink); color: var(--paper); border-style: solid; text-decoration: none; font-size: calc(14.5px * var(--fs)); }
+.about .fb-mail { color: var(--paper); }
+.fb-addr { margin-top: 13px; font-size: calc(13.5px * var(--fs)) !important; }
+.fb-addr b { background: none; user-select: all; }
 .about-src { margin-top: 23px; padding-top: 11px; border-top: 1px dashed var(--ink-soft); font-size: calc(11.5px * var(--fs)) !important; line-height: 1.55 !important; color: var(--ink-soft); }
 
 /* 설정 안 글 속 버튼(내 위치 다시 허용하는 방법) */
