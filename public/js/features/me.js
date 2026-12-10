@@ -118,6 +118,7 @@ window.Me = (() => {
   function settingsHTML() {
     const member = !!Reviews.me().profile;
     const fs = currentFs();
+    const loc = App.locOn();
     return `
       <header class="w-head has-back">
         ${member ? '<button type="button" class="w-back" data-me="home" aria-label="내 프로필로">‹</button>' : ''}
@@ -137,6 +138,14 @@ window.Me = (() => {
           <p>창가 바 자리가 제일 조용해요. 콘센트는 테이블마다 있어요.</p>
         </div>
         <p class="w-hint">이 기기에서만 바뀌어요.</p>
+        <p class="w-group">내 위치</p>
+        <div class="seg" role="radiogroup" aria-label="내 위치 쓰기">
+          ${[[true, '켜기'], [false, '끄기']].map(([v, label]) => `<button type="button" role="radio" aria-checked="${loc === v}" class="seg-m${loc === v ? ' on' : ''}" data-me="loc" data-v="${v ? 'on' : 'off'}">${label}</button>`).join('')}
+        </div>
+        <p class="w-hint">${loc
+          ? '들어올 때 내 위치 근처로 열고, 지도에 "나"를 찍어요. 위치는 어디에도 저장하지 않아요.'
+          : '위치를 묻지도 쓰지도 않아요. 처음 화면은 홍대입구 근처예요.'}</p>
+        <p class="w-hint loc-denied" hidden>지금은 브라우저에서 위치를 막아 두셔서 못 써요. <button type="button" class="linkish" data-me="lochelp">다시 허용하는 방법</button></p>
         ${member ? `
         <p class="w-group">계정</p>
         <ul class="menu">
@@ -153,6 +162,13 @@ window.Me = (() => {
 
   function settings() {
     Reviews.show(settingsHTML(), 'settings');
+    markDenied();
+  }
+  // 켜 뒀는데 브라우저가 막고 있으면 알려 줌(권한 조회가 비동기라 그린 뒤에)
+  async function markDenied() {
+    if (!App.locOn() || !(await App.locDenied())) return;
+    const n = $('#panel .loc-denied');
+    if (n) n.hidden = false;
   }
 
   // ---------- 앱 소개 ----------
@@ -222,6 +238,13 @@ window.Me = (() => {
     if (act === 'settings') return settings();
     if (act === 'about') return Reviews.show(aboutHTML(b.dataset.from), 'about');
     if (act === 'home') return open();
+    if (act === 'loc') {
+      App.setLocation(b.dataset.v === 'on');
+      $('#panel').innerHTML = settingsHTML();
+      markDenied();
+      return;
+    }
+    if (act === 'lochelp') return App.locateHelp();
     if (act === 'fs') {
       setFs(b.dataset.v);
       $('#panel').innerHTML = settingsHTML();
