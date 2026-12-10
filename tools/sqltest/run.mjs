@@ -31,7 +31,7 @@ alter default privileges in schema public grant all on functions to anon, authen
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `);
 for (const round of [1, 2])
-  for (const f of ['schema.sql', 'cafes.sql', 'lists.sql', 'requests.sql']) {
+  for (const f of ['schema.sql', 'cafes.sql', 'lists.sql', 'requests.sql', 'import.sql']) {
     const src = fs.readFileSync(`${ROOT}/supabase/${f}`, 'utf8');
     try { await ex(src); ok(`${round}회차 ${f} 실행`, true); }
     catch (e) {
@@ -137,6 +137,84 @@ ok('작성자가 후기를 고쳐도 숨김 유지', (await as(null, () => q(`se
 await ex(`delete from public.review_hidden where review_id = ${rid}`);
 ok('비상 경로: 되살리기 → 다시 보임', (await as(null, () => q(`select count(*)::int n from public.reviews_public`)))[0].n === 2);
 await expectErr('일반 사용자가 숨기기 함수', () => as(B, () => q(`select public.decide_review(${rid}, true)`)), /not admin/);
+
+console.log('\n[공공데이터 다시 넣기]');
+const svc = async fn => { await ex(`set session authorization authenticator; set role service_role`); try { return await fn(); } finally { await ex(`reset role; set session authorization postgres`); } };
+await ex(`
+insert into public.cafes (id, name, lat, lng, address, station_id, walk, source, admin_types, hidden, missing_since) values
+  ('sb-1', '어니언 성수', 37.5440, 127.0570, '옛 주소', 'st1', 2, 'semas', '{카공}', false, null),
+  ('sb-2', '블루보틀', 37.5450, 127.0580, null, 'st1', 3, 'semas', '{}', false, null),
+  ('sb-3', '문닫은카페', 37.5452, 127.0590, null, 'st1', 3, 'semas', '{}', false, null),
+  ('sb-4', '후기있는폐업', 37.5454, 127.0600, null, 'st1', 3, 'semas', '{}', false, null),
+  ('sb-5', '운영자가숨김', 37.5456, 127.0610, null, 'st1', 3, 'semas', '{}', true, null),
+  ('sb-6', '돌아온카페', 37.5458, 127.0620, null, 'st1', 3, 'semas', '{}', true, now() - interval '90 days'),
+  ('sb-8', '중복카페', 37.5470, 127.0640, null, 'st1', 4, 'semas', '{}', false, null),
+  ('u-99', '테스트로스터리', 37.5460, 127.0590, null, 'st1', 3, 'request', '{느좋}', false, null),
+  ('u-98', '중복카페', 37.5471, 127.0641, null, 'st1', 4, 'request', '{}', false, null);
+insert into public.reviews (user_id, cafe_id, rating, body, updated_at) values
+  ('${B}', 'sb-2', 4, '블루보틀 후기', now()),
+  ('${C}', 'sb-4', 3, '폐업 후기', now()),
+  ('${B}', 'u-99', 5, '요청카페 후기', now()),
+  ('${B}', 'sb-8', 2, '옛 후기', now() - interval '10 days'),
+  ('${B}', 'u-98', 5, '새 후기', now());
+insert into public.list_items (list_id, cafe_id) select id, 'u-99' from public.lists where user_id = '${B}' and kind = 'heart';
+`);
+await expectErr('일반 사용자가 임시 표 보기', () => as(B, () => q(`select * from public.cafes_import`)), /permission denied/);
+await expectErr('로그인 안 한 사람이 임시 표에 넣기', () => as(null, () => ex(`insert into public.cafes_import (id, name, lat, lng) values ('sb-x','x',37.5,127)`)), /permission denied/);
+await expectErr('일반 사용자가 미리 보기', () => as(B, () => q(`select * from public.preview_cafe_import()`)), /permission denied/);
+await expectErr('관리자도 사이트에선 반영 못 함', () => as(A, () => q(`select * from public.apply_cafe_import()`)), /permission denied/);
+await expectErr('빈 임시 표 반영', () => q(`select * from public.apply_cafe_import()`), /empty/);
+await svc(() => ex(`insert into public.cafes_import (id, name, lat, lng, address, station_id, walk) values ('sb-1', '어니언 성수점', 37.5440, 127.0570, '새 주소', 'st1', 2)`));
+ok('service_role은 임시 표에 올림', (await q(`select count(*)::int n from public.cafes_import`))[0].n === 1);
+await expectErr('덜 올라간 것 같으면 반영 막힘', () => q(`select * from public.apply_cafe_import()`), /incomplete/);
+await svc(() => ex(`insert into public.stations_import (id, name, lines, lat, lng) values ('st1', '성수', '{2}', 37.5445, 127.0560), ('st2', '뚝섬', '{2}', 37.5470, 127.0470);
+insert into public.cafes_import (id, name, lat, lng, address, station_id, walk) values
+  ('sb-2n', '블루보틀 성수점', 37.54505, 127.05805, '블루 주소', 'st1', 3),
+  ('sb-6', '돌아온카페', 37.5458, 127.0620, null, 'st1', 3),
+  ('sb-7', '테스트로스터리 2호점', 37.54615, 127.05905, null, 'st2', 5),
+  ('sb-8', '중복카페', 37.5470, 127.0640, null, 'st1', 4),
+  ('sb-9', '완전새카페', 37.5480, 127.0650, null, 'st2', 6)`));
+const plan = await q(`select * from public.cafe_import_plan()`);
+const act = (a, id) => plan.find(p => p.action === a && (p.cafe_id === id || p.import_id === id));
+ok('계획: 같은 번호 갱신', !!act('update', 'sb-1') && !!act('update', 'sb-8'));
+ok('계획: 번호만 바뀜 sb-2 ← sb-2n', act('renumber', 'sb-2')?.import_id === 'sb-2n', JSON.stringify(act('renumber', 'sb-2')));
+ok('계획: 새 카페는 sb-7·sb-9만', plan.filter(p => p.action === 'new').map(p => p.import_id).sort().join() === 'sb-7,sb-9');
+ok('계획: 요청 카페 합침 u-99 → sb-7, u-98 → sb-8', act('merge_request', 'u-99')?.import_id === 'sb-7' && act('merge_request', 'u-98')?.import_id === 'sb-8');
+ok('계획: 후기 없는 빠짐 → 숨김 sb-3', !!act('gone_hide', 'sb-3'));
+ok('계획: 후기 있는 빠짐 → 알림 sb-4', act('gone_check', 'sb-4')?.reviews === 1);
+ok('계획: 운영자가 숨긴 sb-5는 안 건드림', !plan.some(p => p.cafe_id === 'sb-5'));
+ok('계획: 자동 숨김이 다시 나타남 sb-6', !!act('back', 'sb-6'));
+const pv = await q(`select * from public.preview_cafe_import()`);
+ok('미리 보기 표', pv.length >= 8 && pv[0].구분 === '임시 표 카페 수' && pv.some(r => r.구분.startsWith('번호만') && /블루보틀/.test(r.예시)), JSON.stringify(pv.map(r => r.구분 + ':' + r.개수)));
+ok('미리 보기는 아무것도 안 바꿈', (await q(`select address from public.cafes where id='sb-1'`))[0].address === '옛 주소');
+const res = await q(`select * from public.apply_cafe_import()`);
+ok('반영 결과 표', res.some(r => r.구분 === 'new' && Number(r.개수) === 2), JSON.stringify(res));
+const cf = Object.fromEntries((await q(`select * from public.cafes where id like 'sb-%' or id like 'u-%'`)).map(c => [c.id, c]));
+ok('갱신: 주소 바뀌고 카공 표시 그대로', cf['sb-1'].address === '새 주소' && cf['sb-1'].admin_types.join() === '카공');
+ok('번호만 바뀜: 옛 번호에 새 이름, 새 번호는 안 생김', cf['sb-2'].name === '블루보틀 성수점' && !cf['sb-2n']);
+ok('번호만 바뀜: 후기 그대로', (await q(`select count(*)::int n from public.reviews where cafe_id='sb-2'`))[0].n === 1);
+ok('빠짐: sb-3 숨김·빠진 때 기록', cf['sb-3'].hidden && cf['sb-3'].missing_since);
+ok('빠짐: sb-4 안 숨김', !cf['sb-4'].hidden && cf['sb-4'].missing_since);
+const auto = (await as(A, () => q(`select public.admin_requests() j`)))[0].j.filter(r => r.auto);
+ok('빠짐: 운영자 알림에 자동 신고', auto.length === 1 && auto[0].cafe_id === 'sb-4' && auto[0].kind === 'closed' && /후기 1/.test(auto[0].note), JSON.stringify(auto));
+ok('운영자가 숨긴 건 그대로', cf['sb-5'].hidden && !cf['sb-5'].missing_since);
+ok('다시 나타난 건 되살림', !cf['sb-6'].hidden && !cf['sb-6'].missing_since);
+ok('새 카페·새 역', !!cf['sb-9'] && cf['sb-9'].station_id === 'st2' && (await q(`select count(*)::int n from public.stations where id='st2'`))[0].n === 1);
+ok('합침: 요청 카페 숨김', cf['u-99'].hidden && cf['u-98'].hidden);
+ok('합침: 후기·그룹·느좋 표시가 옮겨감', (await q(`select count(*)::int n from public.reviews where cafe_id='sb-7'`))[0].n === 1
+  && (await q(`select count(*)::int n from public.list_items where cafe_id='sb-7'`))[0].n === 1
+  && (await q(`select count(*)::int n from public.list_items where cafe_id='u-99'`))[0].n === 0
+  && cf['sb-7'].admin_types.join() === '느좋');
+const dup = await q(`select body from public.reviews where user_id='${B}' and cafe_id in ('sb-8','u-98')`);
+ok('합침: 같은 사람 후기는 최근 것만', dup.length === 1 && dup[0].body === '새 후기', JSON.stringify(dup));
+ok('반영 뒤 임시 표 비움', (await q(`select (select count(*) from public.cafes_import) + (select count(*) from public.stations_import) n`))[0].n == 0);
+// 다음 분기: sb-4가 여전히 없고, 운영자가 "아니에요"(거부)라고 했으면 다시 안 올림
+await q(`select public.decide_request(${auto[0].id}, false)`);
+await svc(() => ex(`insert into public.cafes_import (id, name, lat, lng, station_id, walk) select id, name, lat, lng, station_id, walk from public.cafes where source = 'semas' and not hidden and id <> 'sb-4'`));
+await q(`select * from public.apply_cafe_import()`);
+ok('다음 분기: 거부한 자동 알림은 다시 안 생김', (await q(`select count(*)::int n from public.cafe_requests where user_id is null and status='pending'`))[0].n === 0);
+await q(`select public.set_cafe_hidden('sb-3', false)`);
+ok('운영자가 되살리면 빠진 표시 지움', (await q(`select missing_since from public.cafes where id='sb-3'`))[0].missing_since === null);
 
 console.log('\n[탈퇴]');
 await as(C, () => q(`select public.delete_me()`)).catch(e => console.log('  (delete_me)', e.message));

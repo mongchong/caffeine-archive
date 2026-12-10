@@ -103,7 +103,7 @@ begin
   return coalesce((
     select json_agg(json_build_object(
       'id', r.id, 'kind', r.kind, 'cafe_id', r.cafe_id, 'name', r.name, 'address', r.address, 'lat', r.lat, 'lng', r.lng,
-      'note', r.note, 'created_at', r.created_at, 'nickname', p.nickname,
+      'note', r.note, 'created_at', r.created_at, 'nickname', p.nickname, 'auto', r.user_id is null,
       'cafe_name', c.name, 'cafe_lat', c.lat, 'cafe_lng', c.lng
     ) order by r.created_at)
     from public.cafe_requests r
@@ -170,7 +170,7 @@ begin
             'request')
     on conflict (id) do nothing;
   elsif p_ok and r.kind in ('closed', 'not_cafe') then
-    update public.cafes set hidden = true, updated_at = now() where id = r.cafe_id;
+    update public.cafes set hidden = true, missing_since = null, updated_at = now() where id = r.cafe_id;
   end if;
 
   update public.cafe_requests

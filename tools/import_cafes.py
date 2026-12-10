@@ -5,8 +5,9 @@
   역 정보    서울시 역사마스터 정보 CSV (서울 열린데이터광장)
 
 출력 (out/)
-  stations.csv, cafes.csv   Supabase 표 편집기에서 그대로 가져오기 가능
-  --upload 를 주면 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 환경변수로 바로 올림
+  stations.csv, cafes.csv   Supabase 표 편집기에서 stations_import, cafes_import 로 가져오기 가능
+  --upload 를 주면 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 환경변수로 임시 표(stations_import, cafes_import)에 올림
+  진짜 표(stations, cafes)에는 안 넣음. 대시보드에서 미리 보고 반영 (supabase/import.sql, docs/data.md)
 
   python tools/import_cafes.py 상가정보_서울.csv 역사마스터.csv
   python tools/import_cafes.py 상가정보_서울.csv 역사마스터.csv --upload
@@ -269,24 +270,37 @@ def write_csv(path, rows, fields):
             w.writerow({k: ('' if r.get(k) is None else r[k]) for k in fields})
 
 
-def upload(table, rows, batch=1000):
+def api():
     url = os.environ.get('SUPABASE_URL', '').rstrip('/')
     key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
     if not url or not key:
-        sys.exit('SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 환경변수가 필요함 (service_role 키는 저장소에 절대 넣지 말 것)')
+        sys.exit('SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 환경변수가 필요함 (service_role·secret 키는 저장소에 절대 넣지 말 것)')
+    headers = {'apikey': key, 'Content-Type': 'application/json'}
+    if key.startswith('eyJ'):          # 예전 service_role JWT. 새 sb_secret_ 키는 apikey만
+        headers['Authorization'] = f'Bearer {key}'
+    return url, headers
+
+
+def call(method, path, body=None, prefer=None):
+    url, headers = api()
+    if prefer:
+        headers['Prefer'] = prefer
+    data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
+    req = urllib.request.Request(f'{url}/rest/v1/{path}', data=data, method=method, headers=headers)
+    try:
+        urllib.request.urlopen(req).read()
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode()[:400]
+        if e.code == 404 or 'does not exist' in msg or 'schema cache' in msg:
+            sys.exit(f'{path} 표가 없음. Supabase SQL Editor에서 supabase/import.sql 을 먼저 실행할 것\n  {msg}')
+        sys.exit(f'{method} {path} 실패: {e.code} {msg}')
+
+
+def upload(table, rows, batch=1000):
+    # 임시 표를 비우고 새로 채움 (전에 올리다 만 게 섞이지 않게)
+    call('DELETE', f'{table}?id=not.is.null', prefer='return=minimal')
     for i in range(0, len(rows), batch):
-        body = json.dumps(rows[i:i + batch], ensure_ascii=False).encode()
-        req = urllib.request.Request(
-            f'{url}/rest/v1/{table}?on_conflict=id', data=body, method='POST',
-            headers={
-                'apikey': key, 'Authorization': f'Bearer {key}',
-                'Content-Type': 'application/json',
-                'Prefer': 'resolution=merge-duplicates,return=minimal',
-            })
-        try:
-            urllib.request.urlopen(req).read()
-        except urllib.error.HTTPError as e:
-            sys.exit(f'{table} 올리다 실패 ({i}~): {e.code} {e.read().decode()[:400]}')
+        call('POST', table, rows[i:i + batch], prefer='return=minimal')
         print(f'  {table}: {min(i + batch, len(rows))}/{len(rows)}', end='\r')
     print()
 
@@ -296,7 +310,7 @@ def main():
     ap.add_argument('shops', help='소상공인 상가(상권)정보 서울 CSV')
     ap.add_argument('stations', help='서울시 역사마스터 정보 CSV')
     ap.add_argument('--out', default='out')
-    ap.add_argument('--upload', action='store_true', help='Supabase에 바로 올림 (환경변수 필요)')
+    ap.add_argument('--upload', action='store_true', help='Supabase 임시 표에 올림 (환경변수 필요). 반영은 대시보드에서')
     a = ap.parse_args()
 
     stations = load_stations(a.stations)
@@ -324,9 +338,11 @@ def main():
     print(f'{a.out}/stations.csv, {a.out}/cafes.csv 저장')
 
     if a.upload:
-        upload('stations', stations)
-        upload('cafes', cafes)
-        print('업로드 끝')
+        upload('stations_import', stations)
+        upload('cafes_import', cafes)
+        print('임시 표에 올림. 아직 사이트는 그대로예요. 이어서 Supabase SQL Editor에서')
+        print('  select * from public.preview_cafe_import();   -- 미리 보기')
+        print('  select * from public.apply_cafe_import();     -- 반영')
 
 
 if __name__ == '__main__':

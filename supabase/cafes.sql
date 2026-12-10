@@ -44,6 +44,10 @@ create table if not exists public.cafes (
   updated_at   timestamptz not null default now()
 );
 
+-- 공공데이터를 다시 넣을 때 새 데이터에서 빠진 때 (import.sql). 이걸로 자동으로 숨긴 건지 알아봄
+-- 운영자가 직접 숨기거나 되살리면 비움 → 다음에 다시 나타나도 운영자 결정이 그대로
+alter table public.cafes add column if not exists missing_since timestamptz;
+
 create index if not exists cafes_lat_lng_idx on public.cafes (lat, lng);
 create index if not exists cafes_station_idx on public.cafes (station_id);
 create index if not exists cafes_name_idx on public.cafes (name text_pattern_ops);
@@ -136,7 +140,7 @@ begin
     raise exception 'admin only';
   end if;
   update public.cafes
-     set hidden = coalesce(p_hidden, true), updated_at = now()
+     set hidden = coalesce(p_hidden, true), missing_since = null, updated_at = now()
    where id = p_cafe;
 end;
 $$;

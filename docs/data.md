@@ -12,29 +12,84 @@
 
 둘 다 이용 제한 없는 공공데이터. 카카오·네이버 장소 검색 결과는 저장이 금지라 쓰지 않음.
 
-## 처음 넣기
+## 넣기와 다시 넣기 (처음도, 분기마다 새 데이터가 나올 때도 같은 순서)
 
-1. Supabase SQL Editor에서 `supabase/cafes.sql`, 이어서 `supabase/lists.sql` 실행 (`schema.sql`은 이미 실행된 상태 기준)
-2. 받은 CSV 두 개를 `data-raw/`에 두고 (깃에는 안 올라감)
+데이터는 **임시 표에 올리고 → 미리 보고 → 한 번에 반영**해요. 올리는 동안이나 중간에 실패해도 사이트는 그대로고,
+반영은 한 번에 되거나(전부) 안 되거나(하나도 안 바뀜) 둘 중 하나예요. 카페는 지우지 않아요.
+
+### 0. 처음 한 번: SQL
+
+Supabase SQL Editor에서 `supabase/import.sql` 실행 (`requests.sql` 다음. `cafes.sql`도 바뀌었으면 그것부터).
+임시 표 `stations_import`·`cafes_import`와 미리 보기·반영 함수가 생겨요.
+
+### 1. 정리하고 임시 표에 올리기
+
+받은 CSV 두 개를 `data-raw/`에 두고 (깃에는 안 올라감)
 
 ```
-python tools/import_cafes.py data-raw/상가정보_서울.csv data-raw/역사마스터.csv
+SUPABASE_URL=https://프로젝트.supabase.co SUPABASE_SERVICE_ROLE_KEY=비밀키 \
+  python tools/import_cafes.py data-raw/상가정보_서울.csv data-raw/역사마스터.csv --upload
 ```
 
-→ `out/stations.csv`, `out/cafes.csv` 생성. 업종별 개수와 역에서 먼 카페 수가 같이 찍힘
+- 비밀키: 대시보드 **Project Settings → API Keys → Secret keys** (`sb_secret_…`). 예전 방식이면 **Legacy API Keys**의 `service_role`
+- 비밀키는 이 명령에만 붙여 쓰고 어디에도(파일·메모·채팅) 저장하지 않기. 저장소가 공개예요
+- 업종별 개수, 역에서 먼 카페 수가 같이 찍혀요. `out/`에 CSV도 남아요
+- 키를 쓰기 싫으면: `--upload` 없이 돌린 뒤 대시보드 **Table Editor → `stations_import` → Insert → Import data from CSV**로 `out/stations.csv`, 이어서 `cafes_import`에 `out/cafes.csv` (각 표가 비어 있는지 먼저 확인)
 
-3. 올리기는 둘 중 하나
-   - Supabase 표 편집기에서 `stations` → `cafes` 순서로 CSV 가져오기
-   - 또는 환경변수로 바로 올리기 (service_role 키는 터미널에서만 쓰고 어디에도 저장 안 함)
+### 2. 미리 보기 (아무것도 안 바뀜)
 
+대시보드 왼쪽 **SQL Editor → New query**에
+
+```sql
+select * from public.preview_cafe_import();
 ```
-SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE_KEY=... python tools/import_cafes.py data-raw/상가정보_서울.csv data-raw/역사마스터.csv --upload
+
+| 구분 | 뜻 |
+|---|---|
+| 임시 표 카페 수 | 지금 지도보다 많이 적으면(80% 아래) 덜 올라간 것. 반영이 막혀요 |
+| 그대로 갱신 | 같은 번호. 이름·주소·좌표·역만 새로. 카공·느좋 표시, 숨김은 그대로 |
+| 다시 나타나서 되살림 | 전에 빠져서 자동으로 숨겼던 카페 |
+| 번호만 바뀜 → 옛 카페에 새 내용 | 옛 번호가 빠지고 30m 안에 비슷한 이름의 새 번호. 후기가 붙은 옛 번호를 지켜요 |
+| 새 카페 | |
+| 요청 카페가 공공데이터에 들어옴 → 합침 | 사용자 요청으로 올린 카페(`u-`) 50m 안에 비슷한 이름. 후기·그룹·표시를 공공데이터 카페로 옮기고 요청 카페는 숨겨요. 같은 사람이 둘 다 썼으면 최근 후기만 |
+| 빠짐 → 숨김 | 새 데이터에 없고 후기·그룹·운영자 표시도 없음. 숨기기만 (되살리기 가능) |
+| 빠짐 → 운영자 알림 | 새 데이터에 없는데 후기·그룹·표시가 있음. 안 숨기고 사이트 알림에 "문 닫았을 수도" |
+
+예시 칸엔 앞의 8곳만 나와요. 하나하나 보려면
+
+```sql
+select * from public.cafe_import_plan() where action = 'renumber';       -- 번호만 바뀐 것
+select * from public.cafe_import_plan() where action = 'merge_request';  -- 합칠 요청 카페
+select * from public.cafe_import_plan() where action = 'gone_check';     -- 알림으로 갈 것
 ```
 
-## 다시 넣기 (분기마다 새 데이터가 나올 때)
+(action: `update` `back` `renumber` `new` `merge_request` `gone_hide` `gone_check`. 운영자가 직접 숨긴 카페는 어디에도 안 나오고 그대로예요)
 
-`--upload`로 같은 명령을 다시 돌리면 이름·주소·좌표·역만 갱신됨. 운영자가 붙인 카공/느좋 표시와 숨김은 그대로 남음.
-없어진 카페는 자동으로 지우지 않음. 폐업한 곳은 지도에서 운영자가 숨기기.
+이상한 짝이 있으면 반영하지 말고 그 카페를 먼저 손보거나(예: 요청 카페 이름 고치기) 알려 주세요.
+
+### 3. 반영
+
+```sql
+select * from public.apply_cafe_import();
+```
+
+- 끝나면 바뀐 개수가 나오고 임시 표는 비워져요
+- `import looks incomplete`로 막히면 덜 올라간 거예요. 1번을 다시. 정말 카페가 그만큼 줄어든 거면 `select * from public.apply_cafe_import(true);`
+- 사이트는 새로고침하면 바로 반영돼요
+
+### 4. 알림 확인
+
+사이트에서 운영자로 로그인 → 상단 **알림**. "문 닫았을 수도" 항목마다 카페를 보고
+**승인 (숨기기)** 또는 **아직 열어요**. "아직 열어요"로 둔 카페는 다음 분기에도 빠져 있으면 다시 안 물어봐요.
+
+### 되돌리기
+
+```sql
+-- 자동으로 숨긴 카페 보기 (최근 것부터)
+select id, name, address, missing_since from public.cafes where hidden and missing_since is not null order by missing_since desc;
+-- 하나 되살리기 (운영자 결정으로 남아서 다음에 빠져도 그대로)
+select public.set_cafe_hidden('sb-...', false);
+```
 
 ## 운영자
 
@@ -58,8 +113,8 @@ update public.profiles set is_admin = true where nickname = '내닉네임';
 
 ## 첫 화면 채우기
 
-처음엔 카공·느좋 표시가 붙은 카페가 없어서, 표시된 곳이 8곳보다 적으면 앱이 홍대입구 근처를 동네 크기로 열어 카페 점을 보여 줌.
-표시가 8곳 넘게 생기면 그 카페들이 다 보이게 열림. 운영자가 아는 카페부터 몇 곳 붙여 두면 첫인상이 확 달라짐.
+처음 화면은 내 위치(허용했을 때)나 홍대입구 근처를 줌 15로 열어요. 카공·느좋 표시가 붙은 카페는 늘 핀으로 보여서,
+운영자가 아는 카페부터 몇 곳 붙여 두면 첫인상이 확 달라져요.
 
 방법 1. 사이트에서: 운영자 계정으로 카페를 열고 `카공 표시` / `느좋 표시`.
 
