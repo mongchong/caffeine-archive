@@ -23,7 +23,7 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.chip small { font-size: calc(11px * var(--fs)); color: var(--ink-soft); }
+.chip small { font-size: calc(10.5px * var(--fs)); color: var(--ink-soft); }
 .chip em { font-style: normal; font-size: calc(11px * var(--fs)); font-weight: 700; color: var(--ink-soft); }
 .chip.on { background: var(--ink); color: var(--paper); }
 .chip.on small, .chip.on em { color: var(--paper-2); }

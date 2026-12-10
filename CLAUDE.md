@@ -5,7 +5,7 @@
 ## 구조
 
 - 빌드 도구 없는 정적 사이트. 사이트 파일은 `public/`에 있고 이 폴더가 서빙 루트. Cloudflare Pages가 이 폴더로 배포(main 푸시 시 자동). GitHub Pages는 꺼 둠
-- `public/` 구성: `index.html`·`privacy.html`·`site.webmanifest`(루트) / `css/`(base·map·cafe·account·filters·me·doc·wide, index.html 로드 순서대로 이어 붙는 하나의 스타일) / `js/app/`(state·map·view·list·groups·search·cafe·session·main: 지도·필터·목록·상세, 전역 공유라 로드 순서 중요) / `js/features/`(`lists.js` 그룹, `me.js` 내 프로필, `reviews.js` 로그인·프로필·후기, `requests.js` 카페 추가 요청·신고·운영자 알림, `geocode.js` 도로명 주소 → 지도 자리, `avatars.js`) / `js/data/cafes.js` 카페·역 읽기 / `js/config.js` / `assets/`(아이콘·og.png) / `data/cafes.json`
+- `public/` 구성: `index.html`·`privacy.html`·`site.webmanifest`(루트) / `css/`(base·map·cafe·account·filters·me·doc·wide, index.html 로드 순서대로 이어 붙는 하나의 스타일) / `js/app/`(state·map·view·list·groups·search·cafe·session·main: 지도·필터·목록·상세, 전역 공유라 로드 순서 중요) / `js/features/`(`lists.js` 그룹, `me.js` 내 프로필, `reviews.js` 로그인·프로필·후기, `requests.js` 카페 추가 요청·신고·운영자 알림, `geocode.js` 도로명 주소 → 지도 자리, `avatars.js`) / `js/data/cafes.js` 카페·역 읽기 / `js/config.js` / `js/util.js`(`$`·`esc`, 모든 스크립트보다 먼저) / `assets/`(아이콘·og.png) / `data/cafes.json`
 - README는 사용자에게 보여 주는 소개글(목적: 카공·느좋 정보를 같이 모으는 지도, 길찾기 앱 아님). 개발 메모는 `docs/dev.md`
 - 앱 안 소개 "카페인 아카이브는요"(`me.js` `aboutHTML`, 상단 로고 옆 ? 버튼과 설정의 안내 칸에서 열림)는 README를 짧게 줄인 것. README 소개를 바꾸면 같이 고치기
 - 카페와 역: Supabase `cafes`, `stations` 표 (서울 카페 공공데이터를 `tools/import_cafes.py`로 넣음). 공개 조회는 `cafes_public` 뷰. 자세한 건 `docs/data.md`

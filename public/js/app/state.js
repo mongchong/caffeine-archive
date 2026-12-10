@@ -26,9 +26,6 @@ const state = {
   reviewed: new Set()
 };
 
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, ch =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const wide = () => window.innerWidth >= 860;
 const sheetState = () => document.body.dataset.sheet || 'peek';
 function setSheet(s) {
@@ -41,7 +38,6 @@ const matchesType = c => state.type === 'all' || (c.types || []).includes(state.
 const ICON = {
   share: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7h14v-7"/></svg>'
 };
-// 내 그룹 어딘가에 담긴 카페면 하트를 채움
 // ♥ 그룹이나 직접 만든 그룹 어디든 담겨 있으면 하트를 채움 (카공·느좋은 후기로 자동이라 제외)
 const isSaved = id => state.myLists.some(l => (l.kind === 'heart' || !l.kind) && l.items.includes(id));
 // 내가 후기 쓴 카페: 지도 점은 노랗게, 핀엔 별 딱지, 목록엔 "내 후기"
