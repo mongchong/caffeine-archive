@@ -4,13 +4,13 @@
 --
 -- 구조
 --   cafe_requests   사용자가 보낸 요청
---     kind 'add'       지도에 없는 카페 추가 (이름·위치·메모)
+--     kind 'add'       지도에 없는 카페 추가 (이름 + 주소나 지도 위치 중 하나 이상 + 메모)
 --     kind 'closed'    문 닫았어요
 --     kind 'not_cafe'  카페가 아니에요
 --     kind 'other'     그 밖에 정보가 틀려요 (메모로)
 --
 -- 보낸 사람은 자기 요청만 보고, 운영자(profiles.is_admin)는 전부 봄. 공개 화면엔 안 나감
--- 승인하면: add → cafes에 새 카페(가까운 역·도보 분 계산), closed·not_cafe → 카페 숨김, other → 확인 표시만
+-- 승인하면: add → cafes에 새 카페(가까운 역·도보 분 계산. 주소만 온 건 운영자가 지도에서 위치를 정해서 승인), closed·not_cafe → 카페 숨김, other → 확인 표시만
 
 
 -- 1. 요청 -------------------------------------------------------------------------
@@ -34,6 +34,17 @@ create table if not exists public.cafe_requests (
   )
 );
 
+-- 주소 (add만). 지도 위치 대신 또는 같이. 처음 만든 뒤에 더한 칸이라 alter로
+alter table public.cafe_requests add column if not exists address text check (char_length(btrim(address)) between 1 and 100);
+-- add: 이름 + 주소나 위치(위도·경도 둘 다) 중 하나 이상
+alter table public.cafe_requests drop constraint if exists cafe_requests_shape;
+alter table public.cafe_requests add constraint cafe_requests_shape check (
+  (kind = 'add' and name is not null and cafe_id is null
+     and (lat is null) = (lng is null)
+     and (address is not null or lat is not null))
+  or (kind <> 'add' and cafe_id is not null and address is null)
+);
+
 create index if not exists cafe_requests_pending_idx on public.cafe_requests (created_at) where status = 'pending';
 -- 같은 사람이 같은 카페에 같은 신고를 여러 번 쌓지 않게
 create unique index if not exists cafe_requests_once_idx on public.cafe_requests (user_id, cafe_id, kind) where status = 'pending' and cafe_id is not null;
@@ -49,7 +60,7 @@ create policy "own requests delete" on public.cafe_requests for delete to authen
 
 revoke all on public.cafe_requests from anon, authenticated;
 grant select, delete on public.cafe_requests to authenticated;
-grant insert (kind, cafe_id, name, lat, lng, note) on public.cafe_requests to authenticated;
+grant insert (kind, cafe_id, name, address, lat, lng, note) on public.cafe_requests to authenticated;
 
 -- 한 사람이 기다리는 요청은 추가 5개, 신고 20개까지
 create or replace function public.cafe_requests_limit()
@@ -91,7 +102,7 @@ begin
   end if;
   return coalesce((
     select json_agg(json_build_object(
-      'id', r.id, 'kind', r.kind, 'cafe_id', r.cafe_id, 'name', r.name, 'lat', r.lat, 'lng', r.lng,
+      'id', r.id, 'kind', r.kind, 'cafe_id', r.cafe_id, 'name', r.name, 'address', r.address, 'lat', r.lat, 'lng', r.lng,
       'note', r.note, 'created_at', r.created_at, 'nickname', p.nickname,
       'cafe_name', c.name, 'cafe_lat', c.lat, 'cafe_lng', c.lng
     ) order by r.created_at)
@@ -104,7 +115,11 @@ end;
 $$;
 
 -- 승인(p_ok = true) 또는 거부
-create or replace function public.decide_request(p_id bigint, p_ok boolean)
+-- 추가 요청은 p_lat·p_lng로 운영자가 위치를 정할 수 있음(주소만 온 요청은 꼭). 안 주면 요청한 위치
+-- 예전 두 인자 함수는 지움(인자 기본값이 있는 새 함수와 겹치지 않게)
+drop function if exists public.decide_request(bigint, boolean);
+create or replace function public.decide_request(p_id bigint, p_ok boolean,
+                                                 p_lat double precision default null, p_lng double precision default null)
 returns text
 language plpgsql
 security definer
@@ -125,6 +140,19 @@ begin
   end if;
 
   if p_ok and r.kind = 'add' then
+    if (p_lat is null) <> (p_lng is null) then
+      raise exception 'need both lat and lng';
+    end if;
+    if p_lat is not null then
+      if p_lat not between 37.40 and 37.72 or p_lng not between 126.76 and 127.19 then
+        raise exception 'location out of range';
+      end if;
+      r.lat := p_lat;
+      r.lng := p_lng;
+    end if;
+    if r.lat is null then
+      raise exception 'need location';
+    end if;
     -- 가까운 역 (1.5km 안). 걷는 분은 직선거리 × 1.3 ÷ 분당 67m (tools/import_cafes.py와 같은 어림)
     select s.id, 6371000 * 2 * asin(sqrt(
              power(sin(radians(s.lat - r.lat) / 2), 2) +
@@ -135,8 +163,8 @@ begin
       order by 2
       limit 1;
     cid := 'u-' || r.id;
-    insert into public.cafes (id, name, lat, lng, station_id, walk, source)
-    values (cid, btrim(r.name), r.lat, r.lng,
+    insert into public.cafes (id, name, address, lat, lng, station_id, walk, source)
+    values (cid, btrim(r.name), nullif(btrim(r.address), ''), r.lat, r.lng,
             case when sd <= 1500 then sid end,
             case when sd <= 1500 then greatest(1, round(sd * 1.3 / 67))::smallint end,
             'request')
@@ -155,9 +183,9 @@ end;
 $$;
 
 revoke all on function public.admin_requests() from public, anon;
-revoke all on function public.decide_request(bigint, boolean) from public, anon;
+revoke all on function public.decide_request(bigint, boolean, double precision, double precision) from public, anon;
 grant execute on function public.admin_requests() to authenticated;
-grant execute on function public.decide_request(bigint, boolean) to authenticated;
+grant execute on function public.decide_request(bigint, boolean, double precision, double precision) to authenticated;
 
 
 -- 3. 후기 신고 --------------------------------------------------------------------
