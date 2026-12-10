@@ -1,13 +1,8 @@
 // ---------- 처음 화면 ----------
-// 카공·느좋 표시가 붙은 카페가 넉넉하면 그걸 다 보이게, 아직 적으면 카페가 몰린 동네를
-// 점이 다 보이는 크기로 열어서 빈 지도처럼 안 보이게
+// 내 위치를 받았으면 그 근처로(로고 눌렀을 때도), 모르면 홍대입구 근처로
 const START_SPOT = [37.5572, 126.9245];   // 홍대입구역
-const ENOUGH_PINS = 8;
-// 내 위치를 받았으면 처음 화면(로고 눌렀을 때도)은 내 위치 근처로
 function startView() {
-  if (state.here) return map.setView(state.here, DOT_ZOOM);
-  if (state.classified.length >= ENOUGH_PINS) return fitTo(state.classified, 15);
-  map.setView(START_SPOT, DOT_ZOOM);
+  map.setView(state.here || START_SPOT, DOT_ZOOM);
 }
 
 // ---------- 불러오기 ----------

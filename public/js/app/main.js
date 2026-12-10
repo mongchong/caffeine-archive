@@ -146,7 +146,14 @@ handle.addEventListener('keydown', e => {
 });
 
 // 내 위치
-$('#locate').addEventListener('click', () => map.locate({ enableHighAccuracy: true }));
+// 위치를 거부해 뒀으면 브라우저가 다시 묻지 않아서, 다시 허용하는 방법을 보여 줌
+$('#locate').addEventListener('click', async () => {
+  if (!navigator.geolocation) return Reviews.toast('이 브라우저는 위치를 못 알려 줘요');
+  try {
+    if ((await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'denied') return showLocateHelp();
+  } catch { /* 권한 조회가 안 되는 브라우저는 그냥 물어봄 */ }
+  map.locate({ enableHighAccuracy: true, maximumAge: 60000 });
+});
 map.on('locationfound', e => {
   // 로고를 눌렀을 때도 이 위치로
   if (state.stations.length && stationArea().contains(e.latlng)) state.here = e.latlng;
@@ -196,7 +203,47 @@ function locateAtStart() {
   const timer = setTimeout(stop, WATCH_MS);
   function stop() { clearTimeout(timer); navigator.geolocation.clearWatch(id); }
 }
-map.on('locationerror', () => alert('위치를 가져오지 못했어요. 브라우저 위치 권한을 확인해 주세요.'));
+map.on('locationerror', e => {
+  if (e.code === 1) return showLocateHelp();
+  Reviews.toast('위치를 못 받았어요. 잠시 뒤에 다시 눌러 주세요');
+});
+
+// 위치 다시 허용하기 안내. 기기마다 메뉴 이름이 달라서 지금 쓰는 기기 것만
+function showLocateHelp() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const kakao = /KAKAOTALK/i.test(ua);
+  const steps = ios ? [
+    '주소창 왼쪽 <b>가가</b>(또는 aA)를 눌러요.',
+    '<b>웹 사이트 설정 → 위치</b>를 <b>허용</b>으로 바꿔요.',
+    '그래도 안 되면 아이폰 <b>설정 → 개인정보 보호 및 보안 → 위치 서비스</b>에서 쓰는 브라우저(Safari 등)를 <b>앱을 사용하는 동안</b>으로 바꿔요.'
+  ] : android ? [
+    '주소창 왼쪽 아이콘을 눌러요.',
+    '<b>권한 → 위치</b>를 <b>허용</b>으로 바꿔요.',
+    '그래도 안 되면 휴대폰 <b>설정 → 위치</b>가 켜져 있는지 봐 주세요.'
+  ] : [
+    '주소창 왼쪽 아이콘(자물쇠나 조절 모양)을 눌러요.',
+    '<b>위치</b>를 <b>허용</b>으로 바꿔요.',
+    '그래도 안 되면 컴퓨터 설정에서 브라우저의 위치 서비스가 켜져 있는지 봐 주세요.'
+  ];
+  if (kakao) steps.unshift('카카오톡 안에서 열었다면 오른쪽 아래 <b>⋯ → 다른 브라우저로 열기</b>를 먼저 해 주세요.');
+  Reviews.show(`
+    <header class="w-head">
+      <button type="button" class="w-x" data-act="close" aria-label="닫기">×</button>
+      <small>내 위치</small>
+      <h2>위치 보기를 막아 두셨어요</h2>
+    </header>
+    <div class="w-body">
+      <p class="w-hint">전에 위치를 허용하지 않으셔서 브라우저가 다시 묻지 않아요. 이렇게 하면 다시 켤 수 있어요.</p>
+      <ul class="promise">${steps.map(t => `<li>${t}</li>`).join('')}</ul>
+      <p class="w-hint">위치는 지도를 내 근처로 옮기는 데만 쓰고, 어디에도 저장하지 않아요.</p>
+    </div>
+    <footer class="w-foot">
+      <button type="button" class="w-send" id="locate-retry">허용했어요, 다시 찾아 주세요</button>
+    </footer>`, 'locate-help');
+  $('#locate-retry').addEventListener('click', () => location.reload());
+}
 
 // 시작: 역과 분류된 카페부터 불러옴
 (async () => {
