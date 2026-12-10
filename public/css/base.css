@@ -6,16 +6,21 @@
   --study: #56622b;
   --mood: #c2452d;
   --hi: #f2c230;
-  --fs: 1;
+  --fs: .9;
   --peek: calc(52px + env(safe-area-inset-bottom));
   --half: 50dvh;
   --full: calc(100dvh - 118px - env(safe-area-inset-top));
 }
 
 /* 글씨 크기 (설정에서 고름, 이 기기에 저장) */
-html[data-fs="s"] { --fs: .9; }
-html[data-fs="l"] { --fs: 1.12; }
-html[data-fs="xl"] { --fs: 1.25; }
+/* 보통(.9)이 기본. 예전 기본(1)이 크다고 해서 단계마다 한 칸씩 내림 */
+html[data-fs="s"] { --fs: .82; }
+html[data-fs="l"] { --fs: 1; }
+html[data-fs="xl"] { --fs: 1.12; }
+/* 아이폰은 16px보다 작은 입력 칸을 누르면 화면을 확대해서, 손가락으로 쓰는 기기에선 입력 칸만 16px 아래로 안 내려감 */
+@media (pointer: coarse) {
+  input:not([type="color"]), textarea { font-size: max(16px, 1em) !important; }
+}
 
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
