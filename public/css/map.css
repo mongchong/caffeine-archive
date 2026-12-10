@@ -244,6 +244,7 @@ body:not([data-sheet="peek"]) .handle small { display: none; }
 .item:active { background: var(--paper-2); }
 .item strong { display: block; margin: 5px 0 1px; font-size: calc(17px * var(--fs)); letter-spacing: -.02em; }
 .item small { font-size: calc(12.5px * var(--fs)); color: var(--ink-soft); }
+.item .item-addr { display: block; margin-top: 2px; }
 .item p { margin-top: 6px; font-size: calc(13.5px * var(--fs)); line-height: 1.5; color: #3d342d; }
 .empty { padding: 27px 19px; color: var(--ink-soft); }
 

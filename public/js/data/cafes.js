@@ -75,14 +75,25 @@ window.Cafes = (() => {
     return run(view(await dbc()).eq('station_id', id).order('walk', { ascending: true }).limit(500));
   }
 
+  // 이름이나 주소에 글자가 들어간 카페. 이름으로 찾은 걸 앞에, 주소로만 찾은 걸 뒤에 (각각 최대 40곳)
   async function search(text) {
     const t = text.trim();
     if (t.length < 2) return [];
     if (!LIVE) {
-      return (await demoData()).cafes.filter(c => c.name.includes(t)).map(withStats);
+      const all = (await demoData()).cafes;
+      const lo = t.toLowerCase();
+      const byName = all.filter(c => c.name.toLowerCase().includes(lo));
+      const byAddr = all.filter(c => !byName.includes(c) && (c.address || '').toLowerCase().includes(lo));
+      return [...byName, ...byAddr].map(withStats);
     }
     const pat = '%' + t.replace(/[%_\\]/g, ch => '\\' + ch) + '%';
-    return run(view(await dbc()).ilike('name', pat).order('review_count', { ascending: false }).limit(40));
+    const db = await dbc();
+    const [byName, byAddr] = await Promise.all([
+      run(view(db).ilike('name', pat).order('review_count', { ascending: false }).limit(40)),
+      run(view(db).ilike('address', pat).order('review_count', { ascending: false }).limit(40))
+    ]);
+    const seen = new Set(byName.map(c => c.id));
+    return [...byName, ...byAddr.filter(c => !seen.has(c.id))];
   }
 
   // 주소에 글자가 들어간 카페 (운영자가 주소로 자리를 찾을 때 같은 길 카페를 봄)
