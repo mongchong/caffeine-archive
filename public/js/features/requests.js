@@ -366,7 +366,8 @@ window.Requests = (() => {
 
   function itemHTML(r) {
     if (r.kind === 'review') return reviewItemHTML(r);
-    const who = `<small>${esc(r.nickname || '탈퇴한 사람')} · ${when(r.created_at)}</small>`;
+    // 보낸 사람이 없는 건 공공데이터를 다시 넣을 때 자동으로 올라온 것 (supabase/import.sql)
+    const who = `<small>${r.auto ? '공공데이터 다시 넣기' : esc(r.nickname || '탈퇴한 사람')} · ${when(r.created_at)}</small>`;
     const note = r.note ? `<p class="inb-note">${esc(r.note)}</p>` : '';
     // 주소만 온 요청은 위치가 없어서, 카카오맵에서 주소를 찾아 보고 지도에서 자리를 정해 승인
     if (r.kind === 'add') return `<li class="inb">
@@ -382,12 +383,12 @@ window.Requests = (() => {
       </div></li>`;
     const hides = r.kind !== 'other';
     return `<li class="inb">
-      <div class="inb-top"><i class="inb-k ${esc(r.kind)}">${esc(KINDS[r.kind] || r.kind)}</i>${who}</div>
+      <div class="inb-top"><i class="inb-k ${esc(r.kind)}">${r.auto ? '문 닫았을 수도' : esc(KINDS[r.kind] || r.kind)}</i>${who}</div>
       <b class="inb-name">${esc(r.cafe_name || r.cafe_id)}</b>${note}
       <div class="inb-act">
         <button type="button" data-inb="cafe" data-id="${r.id}">카페 보기</button>
         <button type="button" class="ok" data-inb="ok" data-id="${r.id}">${hides ? '승인 (숨기기)' : '확인했어요'}</button>
-        <button type="button" class="no" data-inb="no" data-id="${r.id}">거부</button>
+        <button type="button" class="no" data-inb="no" data-id="${r.id}">${r.auto ? '아직 열어요' : '거부'}</button>
       </div></li>`;
   }
 
