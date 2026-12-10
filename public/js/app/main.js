@@ -148,6 +148,8 @@ handle.addEventListener('keydown', e => {
 // 내 위치
 $('#locate').addEventListener('click', () => map.locate({ enableHighAccuracy: true }));
 map.on('locationfound', e => {
+  // 로고를 눌렀을 때도 이 위치로
+  if (state.stations.length && stationArea().contains(e.latlng)) state.here = e.latlng;
   showMe(e.latlng);
   panAbove(e.latlng, DOT_ZOOM + 1);
 });
@@ -164,20 +166,35 @@ function showMe(latlng) {
 // 처음 들어올 때 내 위치를 물어봄. 허용하면 내 위치 근처로 옮기고, 거부·실패·서비스 지역 밖이면 그대로
 // 위치를 기다리는 동안엔 원래 처음 화면을 보여 주고, 그사이 사용자가 지도를 움직였거나
 // 링크(?cafe 등)로 들어왔거나 다른 걸 열었으면 표식만 찍고 화면은 안 옮김
+// 처음 받는 위치는 와이파이·IP로 짐작한 대강의 값일 때가 많아서(몇 km씩 틀림)
+// 정확한 위치를 따로 달라고 하고, 잠깐 지켜보며 더 정확한 값이 오면 바꿈. 3km보다 부정확하면 안 씀
 const LINKED = !!location.search;
+const LOOSE_M = 3000, GOOD_M = 100, WATCH_MS = 20000;
 let touched = false;
 map.on('dragstart', () => { touched = true; });
+map.getContainer().addEventListener('wheel', () => { touched = true; }, { passive: true });
+function stationArea() {
+  return L.latLngBounds(state.stations.map(s => [s.lat, s.lng])).pad(0.05);
+}
 function locateAtStart() {
   if (!navigator.geolocation || !state.stations.length) return;
-  const area = L.latLngBounds(state.stations.map(s => [s.lat, s.lng])).pad(0.05);
-  navigator.geolocation.getCurrentPosition(p => {
+  const area = stationArea();
+  let best = Infinity;
+  const id = navigator.geolocation.watchPosition(p => {
+    const acc = p.coords.accuracy || 0;
+    if (acc > LOOSE_M || acc >= best) return;
     const ll = L.latLng(p.coords.latitude, p.coords.longitude);
     if (!area.contains(ll)) return;
+    best = acc;
     state.here = ll;
     showMe(ll);
+    if (acc <= GOOD_M) stop();
     if (LINKED || touched || state.open || state.station !== 'all' || state.results || groupView()) return;
     startView();
-  }, () => {}, { timeout: 10000, maximumAge: 600000 });
+  // 거부하면 그만, 잠깐 못 받은 건(바뀌는 중에 한 번씩 남) 무시하고 계속 지켜봄
+  }, e => { if (e.code === 1) stop(); }, { enableHighAccuracy: true, maximumAge: 60000 });
+  const timer = setTimeout(stop, WATCH_MS);
+  function stop() { clearTimeout(timer); navigator.geolocation.clearWatch(id); }
 }
 map.on('locationerror', () => alert('위치를 가져오지 못했어요. 브라우저 위치 권한을 확인해 주세요.'));
 
