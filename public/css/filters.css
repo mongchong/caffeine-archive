@@ -61,12 +61,6 @@
 .admin .hide { margin-left: auto; border-style: dashed; color: var(--mood); border-color: var(--mood); }
 
 
-/* 그룹 칩 */
-.chip-new { border-style: dashed; color: var(--ink-soft); }
-.chip small { font-size: calc(10.5px * var(--fs)); }
-.chip-study.on { background: var(--study); border-color: var(--study); }
-.chip-mood.on { background: var(--mood); border-color: var(--mood); }
-
 /* 담기 창 */
 .picks { list-style: none; padding: 0; margin: 2px 0 0; }
 .picks li { border-bottom: 1px dashed #b3a690; }

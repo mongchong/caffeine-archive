@@ -96,7 +96,7 @@ window.Cafes = (() => {
     return [...byName, ...byAddr.filter(c => !seen.has(c.id))];
   }
 
-  // 주소에 글자가 들어간 카페 (운영자가 주소로 자리를 찾을 때 같은 길 카페를 봄)
+  // 주소에 글자가 들어간 카페 (geocode.js가 같은 길 카페로 자리를 찾을 때)
   async function byAddress(text, limit = 300) {
     if (!LIVE) return (await demoData()).cafes.filter(c => (c.address || '').includes(text)).map(withStats);
     const pat = '%' + text.replace(/[%_\\]/g, ch => '\\' + ch) + '%';

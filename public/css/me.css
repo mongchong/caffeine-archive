@@ -6,7 +6,7 @@
 .groups, .menu { list-style: none; padding: 0; margin: 0; }
 .groups li, .menu li { border-bottom: 1px dashed #b3a690; }
 .grow { display: flex; align-items: center; gap: 4px; }
-.gopen, .menu button, .grow-new {
+.gopen, .menu button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -44,7 +44,6 @@
 .gname.heart { font-size: calc(19px * var(--fs)); line-height: 1; font-family: system-ui, sans-serif; color: var(--g); }
 .gopen span { margin-left: auto; font-size: calc(12.5px * var(--fs)); color: var(--ink-soft); }
 .gopen i { font-style: normal; font-size: calc(20px * var(--fs)); color: var(--ink-soft); }
-.grow-new { color: var(--ink-soft); font-size: calc(14px * var(--fs)); }
 
 /* 그룹 색 팔레트 */
 .pal { display: flex; flex-wrap: wrap; gap: 9px 8px; padding: 2px 0 15px 38px; }

@@ -215,9 +215,6 @@
 .marks button .mk { width: 50px; height: 50px; }
 .marks button small { display: block; margin-top: 3px; font-size: calc(11.5px * var(--fs)); font-weight: 700; }
 .marks button.on { background: var(--hi); box-shadow: 3px 3px 0 var(--ink); transform: translate(-1px, -2px) rotate(-3deg); }
-.acct { display: flex; flex-direction: column; align-items: flex-start; gap: 13px; margin-top: 39px; padding-top: 15px; border-top: 1px solid var(--ink); }
-.acct button { font-size: calc(13.5px * var(--fs)); font-weight: 700; text-decoration: underline; }
-.acct .danger { color: var(--mood); font-weight: 500; font-size: calc(12.5px * var(--fs)); }
 
 .w-foot {
   padding: 10px 14px calc(env(safe-area-inset-bottom) + 11px) 16px;

@@ -35,9 +35,6 @@ window.Lists = (() => {
     if (l?.kind === 'mood') return BASE_COLORS[1];
     return BASE_COLORS[(i + 2) % BASE_COLORS.length];
   }
-  const $ = s => document.querySelector(s);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   // ---------- 데모 저장소 ----------
   const demo = {
@@ -73,12 +70,8 @@ window.Lists = (() => {
       const { error } = await db.rpc('ensure_default_lists');
       if (!error) ensured = true;
     }
-    const cols = 'id,name,kind,share_id,created_at,list_items(cafe_id,added_at)';
-    let { data, error } = await db.from('lists').select('color,' + cols).order('created_at', { ascending: true });
-    // lists.sql을 아직 새로 안 돌려서 color 열이 없으면 색 없이라도 불러옴
-    if (error && noColorColumn(error)) {
-      ({ data, error } = await db.from('lists').select(cols).order('created_at', { ascending: true }));
-    }
+    const { data, error } = await db.from('lists').select('id,name,kind,color,share_id,created_at,list_items(cafe_id,added_at)')
+      .order('created_at', { ascending: true });
     if (error) throw error;
     // 기본 그룹(하트·카공·느좋)이 맨 앞
     const rank = l => ({ heart: 0, study: 1, mood: 2 })[l.kind] ?? 3;
@@ -91,8 +84,6 @@ window.Lists = (() => {
       .map((l, i) => ({ ...l, color: colorOf(l, i) }));
   }
 
-  const noColorColumn = e => e?.code === '42703' || e?.code === 'PGRST204' || /color/.test(e?.message || '');
-
   async function create(name, color) {
     name = name.trim().slice(0, MAX_NAME);
     if (!color || !HEX.test(color)) color = BASE_COLORS[2 + Math.floor(Math.random() * 2)];
@@ -103,10 +94,7 @@ window.Lists = (() => {
       return l;
     }
     const db = await Reviews.db();
-    let { data, error } = await db.from('lists').insert({ name, color }).select('id,name,kind,color,share_id').single();
-    if (error && noColorColumn(error)) {
-      ({ data, error } = await db.from('lists').insert({ name }).select('id,name,kind,share_id').single());
-    }
+    const { data, error } = await db.from('lists').insert({ name, color }).select('id,name,kind,color,share_id').single();
     if (error) throw error;
     return { ...data, items: [] };
   }
@@ -125,7 +113,6 @@ window.Lists = (() => {
     if (!LIVE) return demo.edit(id, l => { l.color = color; });
     const db = await Reviews.db();
     const { error } = await db.from('lists').update({ color }).eq('id', id);
-    if (error && noColorColumn(error)) throw new Error('색을 저장하려면 Supabase에서 lists.sql을 한 번 더 실행해야 해요');
     if (error) throw error;
   }
 
@@ -292,17 +279,6 @@ window.Lists = (() => {
     Reviews.show(pickerHTML(), 'picker');
   }
 
-  // ♥︎ 버튼: 하트 그룹에 넣었다 뺐다. 돌려주는 값은 담긴 상태(true/false)
-  async function toggleHeart(cafeId) {
-    const lists = await mine();
-    const heart = lists.find(l => l.kind === 'heart');
-    if (!heart) throw new Error('no heart list');
-    const on = heart.items.includes(cafeId);
-    if (on) await drop(heart.id, cafeId);
-    else await add(heart.id, cafeId);
-    return !on;
-  }
-
   // 그룹 이름: 하트 그룹은 ♥︎ 기호로
   // \uFE0E: 이모지 말고 글자 하트로
   const label = l => l?.kind === 'heart' ? '♥\uFE0E' : (l?.name || '');
@@ -374,5 +350,5 @@ window.Lists = (() => {
     $('#panel [data-list-act="create"]')?.click();
   });
 
-  return { live: LIVE, BASE_COLORS, palette, nextColor, addColor, colorOf, setColor, label, syncFromReview, mine, create, rename, remove, removeAsk, add, drop, share, unshare, shared, linkTo, sendLink, openPicker, toggleHeart };
+  return { palette, nextColor, addColor, setColor, label, syncFromReview, mine, create, rename, removeAsk, add, share, unshare, shared, linkTo, sendLink, openPicker };
 })();

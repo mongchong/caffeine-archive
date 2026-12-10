@@ -1,8 +1,5 @@
-// 내 프로필: 닉네임, 내 그룹 목록, 계정
+// 내 프로필(닉네임·내 후기·그룹), 설정(글씨 크기·내 위치·계정), 앱 소개, 의견·오류 보내기
 window.Me = (() => {
-  const $ = s => document.querySelector(s);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   let lists = [];
   let reviewed = 0;     // 후기 쓴 카페 수
@@ -395,5 +392,5 @@ window.Me = (() => {
   // 상단 로고 옆 ? 버튼
   const about = () => Reviews.show(aboutHTML('top'), 'about');
 
-  return { open, settings, about };
+  return { open, about };
 })();

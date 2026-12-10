@@ -50,9 +50,6 @@ window.Reviews = (() => {
   const QS = Q.filter(q => q.k);
   const MAX_TEXT = 300;
 
-  const $ = s => document.querySelector(s);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const labelOf = (q, v) => (q.opts.find(([x]) => x === v) || [])[1];
   const mark = n => `<i class="mk" title="${Avatars.nameOf(n)}">${Avatars.svg(n)}</i>`;
   const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
@@ -228,8 +225,6 @@ window.Reviews = (() => {
     return data;
   }
 
-  const NEW_COLS = ['price', 'floors', 'seat_types', 'light', 'wifi', 'restroom', 'must_try', 'tags'];
-
   async function save(cafeId, row) {
     const now = new Date().toISOString();
     if (!LIVE) {
@@ -241,16 +236,9 @@ window.Reviews = (() => {
       ls.set(KEY.reviews, all);
       return;
     }
-    const put = r => sb.from('reviews')
-      .upsert({ ...r, cafe_id: cafeId, user_id: user.id, updated_at: now }, { onConflict: 'cafe_id,user_id' });
-    // 태그로 옮겼으니 예전 추구미는 비움
-    let { error } = await put({ ...row, styles: [] });
-    // schema.sql을 아직 새로 안 돌려서 새 항목 열이 없으면, 새 항목만 빼고 저장 (추구미도 그대로 둠)
-    if (error && (error.code === 'PGRST204' || error.code === '42703')) {
-      const rest = { ...row };
-      NEW_COLS.forEach(k => delete rest[k]);
-      ({ error } = await put(rest));
-    }
+    // styles: 예전 추구미. 태그로 옮겼으니 비움
+    const { error } = await sb.from('reviews')
+      .upsert({ ...row, styles: [], cafe_id: cafeId, user_id: user.id, updated_at: now }, { onConflict: 'cafe_id,user_id' });
     if (error) throw error;
   }
 

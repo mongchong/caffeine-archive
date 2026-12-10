@@ -4,8 +4,7 @@
 //             위치 없이 온 건 운영자가 "주소로 찾기"로 같은 방법으로 찾아 핀을 꽂고 승인
 //   이슈 신고: 카페 화면에서 문 닫았어요 / 카페가 아니에요 / 정보가 틀려요
 //   운영자: 상단 "알림"에서 기다리는 요청을 보고 승인·거부 (supabase/requests.sql)
-// 카카오·네이버 장소 검색은 약관상 저장할 수 없어서 이름과 위치는 사람이 직접 넣음
-// (운영자의 주소 찾기는 공공데이터 카페 주소와 OpenStreetMap 주소 검색만 씀)
+// 카카오·네이버 장소 검색 결과는 약관상 저장할 수 없어서, 이름은 사람이 적고 자리는 geocode.js(공공데이터·OpenStreetMap)로 찾음
 window.Requests = (() => {
   const LIVE = Reviews.live;
   const LS = 'caffeine-demo-requests';
@@ -16,9 +15,6 @@ window.Requests = (() => {
   const REASONS = { abuse: '욕설·비하가 있어요', ad: '광고·홍보예요', unrelated: '이 카페와 상관없어요', privacy: '개인정보가 담겼어요', other: '그 밖의 문제' };
   const LS_RR = 'caffeine-demo-review-reports';
   const LS_HIDDEN = 'caffeine-demo-hidden-reviews';
-  const $ = s => document.querySelector(s);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const when = t => { const d = new Date(t); return `${d.getMonth() + 1}.${d.getDate()}`; };
 
   // ---------- 데모 저장소 ----------
@@ -68,7 +64,7 @@ window.Requests = (() => {
     const db = await Reviews.db();
     const [a, b] = await Promise.all([db.rpc('admin_requests'), db.rpc('admin_review_reports')]);
     if (a.error) throw a.error;
-    if (b.error) console.error(b.error);   // 후기 신고 SQL을 아직 안 돌렸어도 카페 요청은 보이게
+    if (b.error) console.error(b.error);   // 후기 신고를 못 받아도 카페 요청은 보이게
     return [...(a.data || []), ...(b.data || []).map(g => ({ ...g, kind: 'review', created_at: g.first_at }))];
   }
 
@@ -129,7 +125,7 @@ window.Requests = (() => {
   }
 
   // ---------- 추가 요청 ----------
-  let picking = null;   // { admin: 요청 }이면 운영자가 승인할 위치 고르기
+  let picking = null;   // 위치 고르는 중. { admin: 요청 }이면 운영자 승인, { at, hint }는 처음 자리와 안내
   let picked = null;    // { name, address, note, lat, lng, near: [], own: 직접 골랐는지, found: 주소로 찾은 것, look: 찾기 상태, searched: 찾아 본 주소 }
   let locating = null;  // 주소로 찾는 중인 Promise (보내기 전에 기다림)
 
@@ -332,7 +328,7 @@ window.Requests = (() => {
     if (!picked.name) $('#req-name')?.focus();
   }
 
-  // 운영자: 주소만 온 요청은 지도에서 위치를 정해서 승인 (위치가 있는 것도 옮겨서 승인 가능)
+  // 운영자: 위치 막대에서 고른 자리로 추가 요청 승인
   async function approveAt(r, at) {
     try {
       await decide(r.id, true, at);
@@ -669,5 +665,5 @@ window.Requests = (() => {
     if (e.key === 'Enter' && ['req-name', 'req-addr', 'req-note'].includes(e.target.id)) { e.preventDefault(); e.target.blur(); }
   });
 
-  return { openAdd, openReport, openInbox, refreshBell, isAdmin };
+  return { openReport, openInbox, refreshBell };
 })();

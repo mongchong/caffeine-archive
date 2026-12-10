@@ -20,14 +20,17 @@ public/
     wide.css          넓은 화면
   js/
     config.js         Supabase 주소와 공개 키, CARTO 지도 키 (비어 있으면 데모 모드)
+    util.js           여러 파일이 같이 쓰는 $·esc (맨 먼저 불러옴)
     data/cafes.js     카페·역 데이터 읽기 (Supabase 또는 데모 json)
     features/         기능별 독립 모듈 (window.Reviews 등)
       reviews.js        카카오 로그인, 닉네임, 후기 요약, 후기 작성
       lists.js          그룹: 담기 창, 공유 링크, 색
-      me.js             내 프로필: 그룹 목록, 새 그룹, 설정
+      me.js             내 프로필: 그룹 목록, 새 그룹, 설정, 앱 소개, 의견·오류 보내기
+      requests.js       카페 추가 요청, 이슈·후기 신고, 운영자 알림
+      geocode.js        도로명 주소 → 지도 자리 (공공데이터 카페 + OpenStreetMap)
       avatars.js        동물 표시 7종
     app/              메인 화면. 모듈이 아닌 일반 스크립트라 전역(state, map 등)을 같이 씀 → 로드 순서 중요
-      state.js          상수, state, 공통 도우미
+      state.js          상수, state, 화면 공통 도우미
       map.js            Leaflet 지도와 레이어
       view.js           처음 화면, 불러오기, 핀 그리기
       list.js           목록 시트, 필터 칩
