@@ -155,6 +155,7 @@ window.Me = (() => {
         <p class="w-group">안내</p>
         <ul class="menu">
           <li><button type="button" data-me="about" data-from="settings">카페인 아카이브는요<i aria-hidden="true">›</i></button></li>
+          <li><button type="button" data-me="feedback" data-from="settings">의견·오류 보내기<i aria-hidden="true">›</i></button></li>
           <li><a class="menu-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침<i aria-hidden="true">›</i></a></li>
         </ul>
       </div>`;
@@ -169,6 +170,39 @@ window.Me = (() => {
     if (!App.locOn() || !(await App.locDenied())) return;
     const n = $('#panel .loc-denied');
     if (n) n.hidden = false;
+  }
+
+  // ---------- 의견·오류 보내기 ----------
+  // 운영자 메일로. 사이트엔 저장하지 않음 (메일 앱이 없는 기기를 위해 주소 복사도)
+  const MAIL = 'slvrcods22@gmail.com';
+  function mailHref() {
+    const subject = '[카페인 아카이브] 의견·오류';
+    const body = '어떤 화면에서:\n무엇을 했더니 어떻게 됐는지:\n기기·브라우저(예: 아이폰 사파리):\n\n';
+    return `mailto:${MAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  function feedbackHTML(from) {
+    return `
+      <header class="w-head has-back">
+        <button type="button" class="w-back" data-me="${from === 'about' ? 'about' : 'settings'}" aria-label="${from === 'about' ? '소개로' : '설정으로'}">‹</button>
+        <button type="button" class="w-x" data-act="close" aria-label="닫기">×</button>
+        <small>${from === 'about' ? '소개' : '설정'}</small>
+        <h2>의견·오류 보내기</h2>
+      </header>
+      <div class="w-body about">
+        <p>이런 게 있으면 좋겠다, 여기가 이상하다 싶은 건 운영자 메일로 보내 주세요. 하나하나 읽어요.</p>
+        <p class="w-group">이렇게 적어 주면 빨리 고쳐요</p>
+        <ul class="fb-tips">
+          <li>어떤 화면에서 (예: 카페 화면, 후기 쓰기)</li>
+          <li>무엇을 했더니 어떻게 됐는지</li>
+          <li>휴대폰·브라우저 (예: 아이폰 사파리)</li>
+        </ul>
+        <a class="req-btn fb-mail" href="${mailHref()}">메일 쓰기</a>
+        <p class="fb-addr">메일 앱이 안 열리면 이 주소로 보내 주세요<br>
+          <b>${MAIL}</b> <button type="button" class="linkish" data-me="copymail">주소 복사</button></p>
+        <p class="w-hint">메일은 운영자 메일함에만 남고 사이트엔 저장되지 않아요.
+          지도에 없는 카페나 문 닫은 카페는 추가 요청·이슈 신고로 보내 주면 더 빨리 반영돼요.</p>
+      </div>`;
   }
 
   // ---------- 앱 소개 ----------
@@ -203,6 +237,7 @@ window.Me = (() => {
           공공데이터로 만들어서 새로 연 곳은 빠져 있거나, 문 닫은 곳이 남아 있을 수 있어요.
           없는 카페는 추가 요청을, 문 닫은 곳은 카페 화면의 이슈 신고를 보내 주세요.</p>
         <button type="button" class="req-btn" data-req-add>지도에 없는 카페 추가 요청하기</button>
+        <p>이런 게 있으면 좋겠다, 여기가 이상하다 싶은 건 <button type="button" class="linkish" data-me="feedback" data-from="about">운영자에게 메일로</button> 알려 주세요.</p>
 
         <p class="w-group">익명이에요</p>
         <p>카카오로 로그인하지만 카카오 이름·사진·이메일은 저장하지 않아요.
@@ -238,6 +273,12 @@ window.Me = (() => {
     if (act === 'settings') return settings();
     if (act === 'about') return Reviews.show(aboutHTML(b.dataset.from), 'about');
     if (act === 'home') return open();
+    if (act === 'feedback') return Reviews.show(feedbackHTML(b.dataset.from), 'feedback');
+    if (act === 'copymail') {
+      try { await navigator.clipboard.writeText(MAIL); Reviews.toast('메일 주소 복사했어요'); }
+      catch { prompt('이 주소를 복사해 주세요', MAIL); }
+      return;
+    }
     if (act === 'loc') {
       App.setLocation(b.dataset.v === 'on');
       $('#panel').innerHTML = settingsHTML();
