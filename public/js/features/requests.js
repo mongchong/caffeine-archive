@@ -4,6 +4,7 @@
 //   이슈 신고: 카페 화면에서 문 닫았어요 / 카페가 아니에요 / 정보가 틀려요
 //   운영자: 상단 "알림"에서 기다리는 요청을 보고 승인·거부 (supabase/requests.sql)
 // 카카오·네이버 장소 검색은 약관상 저장할 수 없어서 이름과 위치는 사람이 직접 넣음
+// (운영자의 주소 찾기는 공공데이터 카페 주소와 OpenStreetMap 주소 검색만 씀)
 window.Requests = (() => {
   const LIVE = Reviews.live;
   const LS = 'caffeine-demo-requests';
@@ -142,19 +143,109 @@ window.Requests = (() => {
     window.closeCafe?.(false);
     picking = opts;
     if (opts.at) map.setView([opts.at.lat, opts.at.lng], 18);
-    else if (map.getZoom() < 17) map.setZoom(17);
+    else if (map.getZoom() < 17) map.setZoom(17, { animate: false });
     document.body.dataset.picking = '1';
     const ui = document.createElement('div');
     ui.id = 'pick-ui';
-    const what = opts.admin ? `<b>${esc(opts.admin.name)}</b> 자리에 <b>가운데 핀</b>을 맞춰 주세요${opts.admin.address ? `<small>${esc(opts.admin.address)}</small>` : ''}`
+    const a = opts.admin;
+    // 운영자는 주소 칸으로 자리를 찾아 핀을 옮겨 놓고, 맞는지 보고 승인
+    const what = a ? `<b>${esc(a.name)}</b> 자리에 <b>가운데 핀</b>을 맞춰 주세요
+        <span class="pick-find"><input type="search" id="pick-addr" value="${esc(a.address || '')}" placeholder="도로명 주소" maxlength="${MAX_ADDR}" enterkeyhint="search" autocomplete="off"><button type="button" data-pick="find">찾기</button></span>
+        <small id="pick-found" aria-live="polite"></small>`
       : '지도를 움직여서 <b>가운데 핀</b>을 카페 자리에 맞춰 주세요';
     ui.innerHTML = `
       <div class="pick-pin" aria-hidden="true"><i></i></div>
       <div class="pick-bar" role="dialog" aria-label="카페 위치 고르기">
         <p>${what}</p>
-        <div><button type="button" data-pick="cancel">${opts.admin ? '알림으로' : '돌아가기'}</button><button type="button" class="pick-ok" data-pick="ok">${opts.admin ? '여기로 승인' : '여기예요'}</button></div>
+        <div><button type="button" data-pick="cancel">${a ? '알림으로' : '돌아가기'}</button><button type="button" class="pick-ok" data-pick="ok">${a ? '여기로 승인' : '여기예요'}</button></div>
       </div>`;
     document.body.appendChild(ui);
+    placePin();
+    if (a && !opts.at && a.address) findPlace();
+  }
+
+  // 핀을 화면 가운데가 아니라 지도 가운데에 (위에 머리말이 있어서 둘이 다름. 고른 자리 = map.getCenter())
+  function placePin() {
+    const pin = $('.pick-pin');
+    if (!pin) return;
+    const r = map.getContainer().getBoundingClientRect();
+    pin.style.left = `${r.left + r.width / 2}px`;
+    pin.style.top = `${r.top + r.height / 2}px`;
+  }
+  addEventListener('resize', () => { if (picking) placePin(); });
+
+  // ---------- 주소로 자리 찾기 (운영자) ----------
+  // 1) 같은 도로명·건물번호의 카페(공공데이터) 2) OpenStreetMap 주소 검색에서 건물까지 맞은 것
+  // 3) 같은 길 앞뒤 번호 카페 사이로 짐작 4) OSM에서 길까지만. 카카오·네이버 결과는 저장 금지라 안 씀
+  const OSM = 'https://nominatim.openstreetmap.org/search';
+  function parseAddr(text) {
+    const t = String(text).replace(/\s+/g, ' ').trim();
+    const m = t.match(/(\S+(?:로|길))\s?(\d+)(?:-(\d+))?/);
+    if (!m) return null;
+    const gu = (t.match(/(\S+구)\s/) || [])[1] || '';
+    return { road: m[1], main: +m[2], sub: m[3] ? +m[3] : null, num: m[3] ? `${m[2]}-${m[3]}` : m[2], gu };
+  }
+  // 카페 주소에서 그 길의 건물번호
+  function numOn(address, road) {
+    const m = String(address).match(new RegExp('(?:^|\\s)' + road.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\d+)(?:-(\\d+))?'));
+    return m ? { main: +m[1], sub: m[2] ? +m[2] : null } : null;
+  }
+  async function fromCafes(p) {
+    let rows = [];
+    try { rows = await Cafes.byAddress(`${p.gu ? p.gu + ' ' : ' '}${p.road} `); } catch (e) { console.error(e); }
+    const on = rows.map(c => ({ c, n: numOn(c.address, p.road) })).filter(x => x.n);
+    const same = on.find(x => x.n.main === p.main && x.n.sub === p.sub) || on.find(x => x.n.main === p.main);
+    if (same) return { exact: { at: same.c, how: `같은 건물에 있는 카페(${same.c.name}) 자리예요` } };
+    // 도로명 건물번호는 길을 따라 대략 10m마다 하나, 홀짝이 길의 양쪽
+    const side = on.filter(x => x.n.main % 2 === p.main % 2);
+    const pool = side.length ? side : on;
+    const lo = pool.filter(x => x.n.main < p.main).sort((a, b) => b.n.main - a.n.main)[0];
+    const hi = pool.filter(x => x.n.main > p.main).sort((a, b) => a.n.main - b.n.main)[0];
+    if (lo && hi && hi.n.main - lo.n.main <= 80) {
+      const k = (p.main - lo.n.main) / (hi.n.main - lo.n.main);
+      return { near: { at: { lat: lo.c.lat + (hi.c.lat - lo.c.lat) * k, lng: lo.c.lng + (hi.c.lng - lo.c.lng) * k },
+        how: `같은 길 ${lo.n.main}번·${hi.n.main}번 카페 사이로 짐작한 자리예요`, zoom: 18 } };
+    }
+    const one = [lo, hi].filter(x => x && Math.abs(x.n.main - p.main) <= 20).sort((a, b) => Math.abs(a.n.main - p.main) - Math.abs(b.n.main - p.main))[0];
+    if (one) return { near: { at: one.c, how: `같은 길 ${one.n.main}번 카페 근처예요. 몇 집 떨어져 있을 수 있어요`, zoom: 18 } };
+    return {};
+  }
+  async function fromOsm(text, p) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const q = new URLSearchParams({ q: text, format: 'jsonv2', countrycodes: 'kr', addressdetails: '1', limit: '5', 'accept-language': 'ko' });
+      const rows = await fetch(`${OSM}?${q}`, { signal: ctl.signal }).then(r => r.ok ? r.json() : []);
+      const ok = r => +r.lat && +r.lon && Math.abs(+r.lat - 37.55) < 0.6 && Math.abs(+r.lon - 126.99) < 0.7;   // 서울 근처만
+      const at = r => ({ lat: +r.lat, lng: +r.lon });
+      const house = p && rows.find(r => ok(r) && r.address?.road === p.road && String(r.address?.house_number || '').split(/[;,]/).includes(p.num));
+      if (house) return { exact: { at: at(house), how: '지도 검색(OpenStreetMap)으로 찾은 건물이에요' } };
+      const road = rows.find(r => ok(r) && (!p || r.address?.road === p.road || r.name === p.road));
+      if (road) return { near: { at: at(road), how: '길까지만 찾았어요. 핀을 건물에 맞춰 주세요', zoom: 17 } };
+      return {};
+    } catch (e) { if (e.name !== 'AbortError') console.error(e); return {}; }
+    finally { clearTimeout(timer); }
+  }
+  let findSeq = 0;
+  async function findPlace() {
+    const input = $('#pick-addr'), out = $('#pick-found');
+    if (!input || !out) return;
+    const text = input.value.trim();
+    if (!text) { out.textContent = '주소를 적어 주세요'; return; }
+    const seq = ++findSeq;
+    out.textContent = '찾는 중이에요…';
+    const p = parseAddr(text);
+    const [db, osm] = await Promise.all([p ? fromCafes(p) : {}, fromOsm(text, p)]);
+    if (seq !== findSeq || !$('#pick-found')) return;
+    const got = db.exact || osm.exact || db.near || osm.near;
+    if (!got) {
+      out.textContent = p ? '주소로 자리를 못 찾았어요. 지도에서 직접 골라 주세요' : '도로명 주소(예: 동교로 146)로 적어 주세요. 못 찾으면 지도에서 직접 골라 주세요';
+      return;
+    }
+    // 줌 애니메이션 중에 옮기면 Leaflet이 무시해서, 끝난 뒤에
+    const go = () => map.setView([got.at.lat, got.at.lng], got.zoom || 18);
+    if (map._animatingZoom) map.once('zoomend', go); else go();
+    out.textContent = got.how;
   }
 
   function endPick() {
@@ -427,7 +518,10 @@ window.Requests = (() => {
     if (rr) return openReviewReport(rr.dataset.rvReport, rr.dataset.who);
 
     const pk = e.target.closest('[data-pick]');
-    if (pk) return pk.dataset.pick === 'ok' ? confirmPick() : cancelPick();
+    if (pk) {
+      if (pk.dataset.pick === 'find') return findPlace();
+      return pk.dataset.pick === 'ok' ? confirmPick() : cancelPick();
+    }
 
     const p = $('#panel');
     if (!p.contains(e.target)) return;
@@ -562,6 +656,7 @@ window.Requests = (() => {
 
   // 메모·이름 칸에서 엔터는 보내기 대신 키보드만 닫음 (한글 조합 중 실수 방지)
   document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'pick-addr' && !e.isComposing) { e.preventDefault(); e.target.blur(); return findPlace(); }
     if (e.key === 'Enter' && ['req-name', 'req-addr', 'req-note'].includes(e.target.id)) { e.preventDefault(); e.target.blur(); }
   });
 

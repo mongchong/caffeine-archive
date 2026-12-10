@@ -368,6 +368,11 @@ body[data-picking] #to-top { display: none !important; }
 .req-pick { padding: 8px 13px 9px; border: 1.5px dashed var(--ink); font-weight: 700; font-size: calc(13.5px * var(--fs)); }
 .req-pick:active { background: var(--paper-2); }
 .pick-bar p small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: calc(12.5px * var(--fs)); }
+/* 운영자: 주소로 자리 찾기 */
+.pick-bar .pick-find { display: flex; gap: 6px; margin-top: 9px; }
+.pick-find input { flex: 1; min-width: 0; padding: 7px 9px; border: 1.5px solid var(--ink); background: #fff8ec; font-size: calc(14px * var(--fs)); }
+.pick-bar .pick-find button { flex: none; padding: 7px 13px 8px; border-width: 1.5px; font-size: calc(13.5px * var(--fs)); }
+.pick-bar p #pick-found:empty { display: none; }
 .req-near {
   padding: 11px 12px 12px;
   border: 1.5px solid var(--ink);

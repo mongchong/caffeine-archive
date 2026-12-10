@@ -4,11 +4,11 @@
 #   script-src   사이트 안 파일 + index.html·privacy.html 맨 위 글씨 크기 한 줄(해시). 그 줄을 고치면 해시도 바꿔야 함
 #   style-src    style="" 속성을 화면 코드에서 써서 'unsafe-inline' 필요 + 구글 폰트 CSS
 #   img-src      지도 타일(CARTO, OSM)
-#   connect-src  Supabase. config.js의 supabaseUrl을 바꾸면 여기도 바꾸기
+#   connect-src  Supabase(config.js의 supabaseUrl을 바꾸면 여기도 바꾸기) + 운영자 주소 찾기(OpenStreetMap Nominatim)
 # 바꾼 뒤엔 docs/dev.md "보안 헤더" 확인 방법대로 콘솔에 막힌 것이 없는지 보기
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-OtRFXAfPkhadoD3iMnVwYkmG6UkOeIJMAEmaIvngtEI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.basemaps.cartocdn.com https://tile.openstreetmap.org; connect-src 'self' https://fabaqjejnqcrkhswivgi.supabase.co; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-OtRFXAfPkhadoD3iMnVwYkmG6UkOeIJMAEmaIvngtEI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.basemaps.cartocdn.com https://tile.openstreetmap.org; connect-src 'self' https://fabaqjejnqcrkhswivgi.supabase.co https://nominatim.openstreetmap.org; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
