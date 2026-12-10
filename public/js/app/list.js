@@ -29,8 +29,16 @@ function sortRows(rows) {
       ctr.distanceTo([a.lat, a.lng]) - ctr.distanceTo([b.lat, b.lng])));
 }
 
+// 검색어가 이름엔 없고 주소에만 있으면 주소를 같이 보여 줌 (왜 나왔는지 알게)
+function matchedAddress(c) {
+  const q = state.results && state.query.type.trim().toLowerCase();
+  if (!q || !c.address || c.name.toLowerCase().includes(q)) return '';
+  return c.address.toLowerCase().includes(q) ? c.address : '';
+}
+
 function itemHTML(c) {
   const s = stationById(c.station_id);
+  const addr = matchedAddress(c);
   const where = [s && esc(s.name) + '역', c.walk && `도보 ${esc(c.walk)}분`].filter(Boolean).join(' ');
   const score = c.review_count
     ? `<b class="n">★ ${Number(c.avg_rating).toFixed(1)}</b> 후기 ${c.review_count}`
@@ -39,6 +47,7 @@ function itemHTML(c) {
     ${(c.types || []).map(t => `<i class="tag tag-${TYPES[t]?.key}">${esc(t)}</i>`).join('')}${state.reviewed.has(c.id) ? '<i class="tag tag-mine">내 후기</i>' : ''}
     <strong>${esc(c.name)}</strong>
     <small>${where}${where ? ' · ' : ''}${score}</small>
+    ${addr ? `<small class="item-addr">${esc(addr)}</small>` : ''}
     ${c.note ? `<p>${esc(c.note)}</p>` : ''}
   </button></li>`;
 }
@@ -66,7 +75,7 @@ function renderList() {
       : '<li class="empty">아직 비어 있어요. 카페를 열고 ♥︎를 눌러 담아 보세요.</li>';
   } else if (!rows.length) {
     html = state.results
-      ? `<li class="empty">그런 이름의 카페는 못 찾았어요.
+      ? `<li class="empty">그런 이름이나 주소의 카페는 못 찾았어요.
           <button type="button" class="req-btn" data-req-add data-name="${esc(state.query.type.trim())}">지도에 없는 카페예요? 추가 요청하기</button></li>`
       : state.type === 'all' && map.getZoom() < DOT_ZOOM && state.station === 'all'
         ? '<li class="empty">아직 카공·느좋 표시가 붙은 데가 없어요. 지도를 당기면 이 근처 카페가 전부 보여요.</li>'
@@ -114,7 +123,7 @@ function renderChips() {
       ${l.kind ? '' : '<button type="button" class="chip chip-ghost" data-g="rename">이름 바꾸기</button><button type="button" class="chip chip-ghost danger" data-g="delete">지우기</button>'}` : '');
     return;
   }
-  input.placeholder = state.mode === 'type' ? '카페 이름' : '역 이름';
+  input.placeholder = state.mode === 'type' ? '이름이나 주소' : '역 이름';
   if (document.activeElement !== input) input.value = state.query[state.mode];
 
   if (state.mode === 'type') {
