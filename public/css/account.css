@@ -362,7 +362,12 @@ body[data-picking] #to-top { display: none !important; }
   background: #fff8ec;
   font-size: 16px;
 }
-.req-where { margin: 0; font-size: calc(13.5px * var(--fs)); }
+.req-where { margin: 0 0 8px; font-size: calc(13.5px * var(--fs)); line-height: 1.45; }
+.req-where small { display: block; margin-top: 2px; color: var(--ink-soft); font-size: calc(12.5px * var(--fs)); }
+.req-where.ok { font-weight: 700; }
+.req-where.ok small { font-weight: 400; }
+.req-addr-hint { display: block; margin-top: 5px; color: var(--ink-soft); font-size: calc(12px * var(--fs)); }
+.pick-bar p .pick-kakao { display: inline-block; margin-top: 5px; color: var(--ink-soft); font-size: calc(12.5px * var(--fs)); text-decoration: underline; text-underline-offset: 3px; }
 .req-where button { margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; color: var(--ink-soft); }
 /* 지도에서 고르기 (선택) */
 .req-pick { padding: 8px 13px 9px; border: 1.5px dashed var(--ink); font-weight: 700; font-size: calc(13.5px * var(--fs)); }
@@ -415,7 +420,7 @@ body[data-picking] #to-top { display: none !important; }
 .inb-name { display: block; margin-top: 7px; font-size: calc(15px * var(--fs)); }
 .inb-note { margin: 4px 0 0; font-size: calc(13px * var(--fs)); line-height: 1.45; }
 .inb-act { display: flex; gap: 6px; margin-top: 10px; }
-.inb-act button, .inb-act .inb-link {
+.inb-act button {
   padding: 6px 9px 7px;
   color: var(--ink);
   text-decoration: none;
@@ -423,7 +428,8 @@ body[data-picking] #to-top { display: none !important; }
   font-size: calc(12.5px * var(--fs));
   font-weight: 700;
 }
-.inb-act button:first-child, .inb-act .inb-link { margin-right: auto; border-style: dashed; }
+.inb-act button:first-child { margin-right: auto; border-style: dashed; }
+.inb-act .ok:first-child { border-style: solid; }
 .inb-addr { margin: 3px 0 0; font-size: calc(13px * var(--fs)); color: var(--ink-soft); }
 .inb-act .ok { background: var(--ink); color: var(--paper); }
 .inb-act .no { color: var(--mood); }

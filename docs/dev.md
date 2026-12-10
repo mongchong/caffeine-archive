@@ -73,7 +73,7 @@ SQL을 고치면 Supabase에서 실행하기 전에 `cd tools/sqltest && npm ins
 - 서버가 없어서 권한은 전부 DB 쪽: RLS, 칸 단위 권한(`grant insert (칸들)`), 운영자 함수 안의 `is_admin()` 검사. 화면에서 버튼을 숨기는 건 보안이 아님
 - 사용자가 고칠 수 있는 표(`reviews`, `profiles`)에 운영자만 바꿀 값을 칸으로 두지 않기 (예: 후기 숨김은 `review_hidden` 표)
 - 외부 스크립트는 안 씀. 라이브러리는 `public/vendor/`에 버전 고정 (CDN 파일이 오염되면 운영자 로그인 권한으로 실행되기 때문)
-- `public/_headers`의 CSP: 사이트 안 스크립트만 실행, 연결은 Supabase와 OpenStreetMap 주소 검색(Nominatim, 운영자가 요청 카페 자리를 찾을 때만)만. 아래 경우엔 같이 고치기
+- `public/_headers`의 CSP: 사이트 안 스크립트만 실행, 연결은 Supabase와 OpenStreetMap 주소 검색(Nominatim, 카페 추가 요청 주소로 자리를 찾을 때 `geocode.js`)만. 아래 경우엔 같이 고치기
   - `config.js`의 Supabase 주소를 바꿀 때 → `connect-src`
   - 지도 타일·폰트 주소를 바꿀 때 → `img-src`·`font-src`·`style-src`
   - `index.html`·`privacy.html` 맨 위 글씨 크기 한 줄을 고칠 때 → `script-src`의 해시 (아래로 다시 계산)

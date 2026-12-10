@@ -1,6 +1,7 @@
 // 카페 추가 요청 · 이슈 신고 · 운영자 알림함
-//   추가 요청: 이름·주소·메모 칸 + 지도 가운데 핀으로 위치 고르기(선택). 주소나 위치 중 하나는 있어야 함
-//             위치를 고르면 근처 비슷한 카페를 먼저 보여 줌. 주소만 온 건 운영자가 승인할 때 위치를 정함
+//   추가 요청: 이름·도로명 주소(필수)·메모. 주소를 적으면 지도에서 자리를 찾아(geocode.js) 건물까지 맞으면 위치도 같이 보냄.
+//             대략만 찾았거나 못 찾으면 지도 가운데 핀으로 직접 맞춤(선택). 자리 근처 카페를 먼저 보여 줌(이미 있는 카페인지)
+//             위치 없이 온 건 운영자가 "주소로 찾기"로 같은 방법으로 찾아 핀을 꽂고 승인
 //   이슈 신고: 카페 화면에서 문 닫았어요 / 카페가 아니에요 / 정보가 틀려요
 //   운영자: 상단 "알림"에서 기다리는 요청을 보고 승인·거부 (supabase/requests.sql)
 // 카카오·네이버 장소 검색은 약관상 저장할 수 없어서 이름과 위치는 사람이 직접 넣음
@@ -129,11 +130,13 @@ window.Requests = (() => {
 
   // ---------- 추가 요청 ----------
   let picking = null;   // { admin: 요청 }이면 운영자가 승인할 위치 고르기
-  let picked = null;    // { name, address, note, lat, lng, near: [] }
+  let picked = null;    // { name, address, note, lat, lng, near: [], own: 직접 골랐는지, found: 주소로 찾은 것, look: 찾기 상태, searched: 찾아 본 주소 }
+  let locating = null;  // 주소로 찾는 중인 Promise (보내기 전에 기다림)
 
   function openAdd(name = '') {
     Reviews.member({}, () => {
-      picked = { name: String(name).trim().slice(0, MAX_NAME), address: '', note: '', lat: null, lng: null, near: [] };
+      picked = { name: String(name).trim().slice(0, MAX_NAME), address: '', note: '', lat: null, lng: null, near: [],
+        own: false, found: null, look: 'idle', searched: '' };
       showAddForm();
     });
   }
@@ -151,7 +154,9 @@ window.Requests = (() => {
     // 운영자는 주소 칸으로 자리를 찾아 핀을 옮겨 놓고, 맞는지 보고 승인
     const what = a ? `<b>${esc(a.name)}</b> 자리에 <b>가운데 핀</b>을 맞춰 주세요
         <span class="pick-find"><input type="search" id="pick-addr" value="${esc(a.address || '')}" placeholder="도로명 주소" maxlength="${MAX_ADDR}" enterkeyhint="search" autocomplete="off"><button type="button" data-pick="find">찾기</button></span>
-        <small id="pick-found" aria-live="polite"></small>`
+        <small id="pick-found" aria-live="polite"></small>
+        <a class="pick-kakao" href="https://map.kakao.com/?q=${encodeURIComponent(a.address || a.name)}" target="_blank" rel="noopener">카카오맵에서 확인하기</a>`
+      : opts.hint ? `주소로 찾은 자리예요. 카페 자리에 <b>가운데 핀</b>을 맞춰 주세요<small>${esc(opts.hint)}</small>`
       : '지도를 움직여서 <b>가운데 핀</b>을 카페 자리에 맞춰 주세요';
     ui.innerHTML = `
       <div class="pick-pin" aria-hidden="true"><i></i></div>
@@ -174,58 +179,7 @@ window.Requests = (() => {
   }
   addEventListener('resize', () => { if (picking) placePin(); });
 
-  // ---------- 주소로 자리 찾기 (운영자) ----------
-  // 1) 같은 도로명·건물번호의 카페(공공데이터) 2) OpenStreetMap 주소 검색에서 건물까지 맞은 것
-  // 3) 같은 길 앞뒤 번호 카페 사이로 짐작 4) OSM에서 길까지만. 카카오·네이버 결과는 저장 금지라 안 씀
-  const OSM = 'https://nominatim.openstreetmap.org/search';
-  function parseAddr(text) {
-    const t = String(text).replace(/\s+/g, ' ').trim();
-    const m = t.match(/(\S+(?:로|길))\s?(\d+)(?:-(\d+))?/);
-    if (!m) return null;
-    const gu = (t.match(/(\S+구)\s/) || [])[1] || '';
-    return { road: m[1], main: +m[2], sub: m[3] ? +m[3] : null, num: m[3] ? `${m[2]}-${m[3]}` : m[2], gu };
-  }
-  // 카페 주소에서 그 길의 건물번호
-  function numOn(address, road) {
-    const m = String(address).match(new RegExp('(?:^|\\s)' + road.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\d+)(?:-(\\d+))?'));
-    return m ? { main: +m[1], sub: m[2] ? +m[2] : null } : null;
-  }
-  async function fromCafes(p) {
-    let rows = [];
-    try { rows = await Cafes.byAddress(`${p.gu ? p.gu + ' ' : ' '}${p.road} `); } catch (e) { console.error(e); }
-    const on = rows.map(c => ({ c, n: numOn(c.address, p.road) })).filter(x => x.n);
-    const same = on.find(x => x.n.main === p.main && x.n.sub === p.sub) || on.find(x => x.n.main === p.main);
-    if (same) return { exact: { at: same.c, how: `같은 건물에 있는 카페(${same.c.name}) 자리예요` } };
-    // 도로명 건물번호는 길을 따라 대략 10m마다 하나, 홀짝이 길의 양쪽
-    const side = on.filter(x => x.n.main % 2 === p.main % 2);
-    const pool = side.length ? side : on;
-    const lo = pool.filter(x => x.n.main < p.main).sort((a, b) => b.n.main - a.n.main)[0];
-    const hi = pool.filter(x => x.n.main > p.main).sort((a, b) => a.n.main - b.n.main)[0];
-    if (lo && hi && hi.n.main - lo.n.main <= 80) {
-      const k = (p.main - lo.n.main) / (hi.n.main - lo.n.main);
-      return { near: { at: { lat: lo.c.lat + (hi.c.lat - lo.c.lat) * k, lng: lo.c.lng + (hi.c.lng - lo.c.lng) * k },
-        how: `같은 길 ${lo.n.main}번·${hi.n.main}번 카페 사이로 짐작한 자리예요`, zoom: 18 } };
-    }
-    const one = [lo, hi].filter(x => x && Math.abs(x.n.main - p.main) <= 20).sort((a, b) => Math.abs(a.n.main - p.main) - Math.abs(b.n.main - p.main))[0];
-    if (one) return { near: { at: one.c, how: `같은 길 ${one.n.main}번 카페 근처예요. 몇 집 떨어져 있을 수 있어요`, zoom: 18 } };
-    return {};
-  }
-  async function fromOsm(text, p) {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 6000);
-    try {
-      const q = new URLSearchParams({ q: text, format: 'jsonv2', countrycodes: 'kr', addressdetails: '1', limit: '5', 'accept-language': 'ko' });
-      const rows = await fetch(`${OSM}?${q}`, { signal: ctl.signal }).then(r => r.ok ? r.json() : []);
-      const ok = r => +r.lat && +r.lon && Math.abs(+r.lat - 37.55) < 0.6 && Math.abs(+r.lon - 126.99) < 0.7;   // 서울 근처만
-      const at = r => ({ lat: +r.lat, lng: +r.lon });
-      const house = p && rows.find(r => ok(r) && r.address?.road === p.road && String(r.address?.house_number || '').split(/[;,]/).includes(p.num));
-      if (house) return { exact: { at: at(house), how: '지도 검색(OpenStreetMap)으로 찾은 건물이에요' } };
-      const road = rows.find(r => ok(r) && (!p || r.address?.road === p.road || r.name === p.road));
-      if (road) return { near: { at: at(road), how: '길까지만 찾았어요. 핀을 건물에 맞춰 주세요', zoom: 17 } };
-      return {};
-    } catch (e) { if (e.name !== 'AbortError') console.error(e); return {}; }
-    finally { clearTimeout(timer); }
-  }
+  // 운영자 위치 막대의 주소 칸으로 자리 찾기 (js/features/geocode.js)
   let findSeq = 0;
   async function findPlace() {
     const input = $('#pick-addr'), out = $('#pick-found');
@@ -234,18 +188,20 @@ window.Requests = (() => {
     if (!text) { out.textContent = '주소를 적어 주세요'; return; }
     const seq = ++findSeq;
     out.textContent = '찾는 중이에요…';
-    const p = parseAddr(text);
-    const [db, osm] = await Promise.all([p ? fromCafes(p) : {}, fromOsm(text, p)]);
+    const got = await Geocode.find(text);
     if (seq !== findSeq || !$('#pick-found')) return;
-    const got = db.exact || osm.exact || db.near || osm.near;
-    if (!got) {
-      out.textContent = p ? '주소로 자리를 못 찾았어요. 지도에서 직접 골라 주세요' : '도로명 주소(예: 동교로 146)로 적어 주세요. 못 찾으면 지도에서 직접 골라 주세요';
+    if (!got || got.bad) {
+      out.textContent = got?.bad ? '도로명 주소(예: 동교로 146)로 적어 주세요. 못 찾으면 지도에서 직접 골라 주세요' : '주소로 자리를 못 찾았어요. 지도에서 직접 골라 주세요';
       return;
     }
-    // 줌 애니메이션 중에 옮기면 Leaflet이 무시해서, 끝난 뒤에
-    const go = () => map.setView([got.at.lat, got.at.lng], got.zoom || 18);
-    if (map._animatingZoom) map.once('zoomend', go); else go();
+    flyTo(got.at, got.zoom);
     out.textContent = got.how;
+  }
+
+  // 줌 애니메이션 중에 옮기면 Leaflet이 무시해서, 끝난 뒤에
+  function flyTo(at, zoom = 18) {
+    const go = () => map.setView([at.lat, at.lng], zoom);
+    if (map._animatingZoom) map.once('zoomend', go); else go();
   }
 
   function endPick() {
@@ -278,7 +234,7 @@ window.Requests = (() => {
     const was = endPick();
     if (was?.admin) return approveAt(was.admin, at);
     if (!picked) return;
-    Object.assign(picked, at, { near: await nearby(at.lat, at.lng) });
+    Object.assign(picked, at, { own: true, near: await nearby(at.lat, at.lng) });
     showAddForm();
   }
 
@@ -290,16 +246,63 @@ window.Requests = (() => {
     picked.note = $('#req-note')?.value ?? picked.note;
   }
 
+  // 주소로 자리 찾기: 주소 칸을 다 적고 나오면(change) 한 번. 직접 고른 위치가 있으면 그대로 둠
+  let locSeq = 0;
+  function locate() {
+    if (!picked) return null;
+    keepFields();
+    const text = picked.address.trim();
+    if (picked.own || text === picked.searched) return locating;
+    picked.searched = text;
+    const seq = ++locSeq;
+    if (!text) {
+      Object.assign(picked, { look: 'idle', found: null, lat: null, lng: null, near: [] });
+      drawLoc();
+      return (locating = null);
+    }
+    picked.look = 'busy';
+    drawLoc();
+    return (locating = (async () => {
+      const got = await Geocode.find(text);
+      if (seq !== locSeq || !picked || picked.own) return;
+      const found = got && !got.bad ? got : null;
+      const near = found ? await nearby(found.at.lat, found.at.lng) : [];
+      if (seq !== locSeq || !picked || picked.own) return;
+      // 건물까지 맞았을 때만 위치로 보냄. 대략이면 사용자가 핀을 맞추게
+      Object.assign(picked, { found, look: got?.bad ? 'bad' : found ? 'found' : 'none',
+        lat: found?.sure ? found.at.lat : null, lng: found?.sure ? found.at.lng : null, near });
+      drawLoc();
+    })().finally(() => { if (seq === locSeq) locating = null; }));
+  }
+
+  function drawLoc() {
+    const box = $('#req-loc');
+    if (box) box.innerHTML = locHTML();
+  }
+
+  function locHTML() {
+    const p = picked;
+    const btn = label => `<button type="button" class="req-pick" data-req="pick">${label}</button>`;
+    const line = (text, sub, cls = '') => `<p class="req-where${cls}">${text}${sub ? `<small>${esc(sub)}</small>` : ''}</p>`;
+    let html;
+    if (p.own) html = `<p class="req-where ok">지도에서 골랐어요 <button type="button" data-req="pick">다시 고르기</button> <button type="button" data-req="unpick">빼기</button></p>`;
+    else if (p.look === 'busy') html = line('지도에서 찾는 중이에요…');
+    else if (p.look === 'found' && p.found.sure) html = line('✓ 지도에서 찾았어요', p.found.how, ' ok') + btn('지도에서 보기·고치기');
+    else if (p.look === 'found') html = line('대략 이 근처예요. 카페 자리에 핀을 맞춰 주면 더 정확해요', p.found.how) + btn('지도에서 핀 맞추기');
+    else if (p.look === 'bad') html = line('도로명 주소로 적어 주면 지도에서 자리를 찾아 드려요', '예: 와우산로 21, 동교로29길 50') + btn('지도에서 직접 고르기');
+    else if (p.look === 'none') html = line('주소로 자리를 못 찾았어요. 주소를 확인하거나 지도에서 골라 주세요') + btn('지도에서 고르기');
+    else if (p.look === 'off') html = line('위치는 빼고 보내요. 운영자가 주소로 찾아요') + btn('지도에서 고르기');
+    else html = line('주소를 적으면 지도에서 자리를 찾아 드려요') + btn('지도에서 직접 고르기');
+    if (p.near.length) html += `
+      <div class="req-near">
+        <p>이 자리 근처에 이런 카페가 있어요. 혹시 이 중에 있나요?</p>
+        ${p.near.map(c => `<button type="button" class="req-near-c" data-req-open="${esc(c.id)}">${esc(c.name)} ›</button>`).join('')}
+      </div>`;
+    return html;
+  }
+
   function addFormHTML() {
     const p = picked;
-    const near = p.near.length ? `
-      <div class="req-near">
-        <p>고른 자리 근처에 이런 카페가 있어요. 혹시 이 중에 있나요?</p>
-        ${p.near.map(c => `<button type="button" class="req-near-c" data-req-open="${esc(c.id)}">${esc(c.name)} ›</button>`).join('')}
-      </div>` : '';
-    const where = p.lat != null
-      ? `<p class="req-where">골랐어요 <button type="button" data-req="pick">다시 고르기</button> <button type="button" data-req="unpick">빼기</button></p>`
-      : `<button type="button" class="req-pick" data-req="pick">지도에서 고르기</button>`;
     return `
       <header class="w-head">
         <button type="button" class="w-x" data-act="close" aria-label="닫기">×</button>
@@ -309,13 +312,13 @@ window.Requests = (() => {
       <div class="w-body">
         <label class="req-f"><span class="w-label">카페 이름 <small class="req">필수</small></span>
           <input id="req-name" maxlength="${MAX_NAME}" value="${esc(p.name)}" placeholder="간판에 적힌 이름" autocomplete="off"></label>
-        <label class="req-f"><span class="w-label">주소 <small>주소나 지도 위치 중 하나는 꼭</small></span>
-          <input id="req-addr" maxlength="${MAX_ADDR}" value="${esc(p.address)}" placeholder="예: 서울 마포구 와우산로 21 2층" autocomplete="off"></label>
-        <div class="req-f"><span class="w-label">지도 위치 <small>알면 더 빨리 올라가요</small></span>
-          ${where}</div>
-        ${near}
+        <label class="req-f"><span class="w-label">도로명 주소 <small class="req">필수</small></span>
+          <input id="req-addr" maxlength="${MAX_ADDR}" value="${esc(p.address)}" placeholder="예: 서울 마포구 와우산로 21" autocomplete="off" enterkeyhint="search">
+          <small class="req-addr-hint">모르면 카카오맵·네이버 지도에서 카페를 찾아보면 나와요</small></label>
+        <div class="req-f"><span class="w-label">지도 위치</span>
+          <div id="req-loc" aria-live="polite">${locHTML()}</div></div>
         <label class="req-f"><span class="w-label">메모 <small>안 써도 돼요</small></span>
-          <input id="req-note" maxlength="${MAX_NOTE}" value="${esc(p.note)}" placeholder="예: 골목 안쪽이에요, 간판이 작아요" autocomplete="off"></label>
+          <input id="req-note" maxlength="${MAX_NOTE}" value="${esc(p.note)}" placeholder="예: 2층이에요, 골목 안쪽이에요" autocomplete="off"></label>
         <p class="w-hint">운영자가 확인하면 지도에 올라가요.</p>
       </div>
       <footer class="w-foot">
@@ -460,7 +463,7 @@ window.Requests = (() => {
     // 보낸 사람이 없는 건 공공데이터를 다시 넣을 때 자동으로 올라온 것 (supabase/import.sql)
     const who = `<small>${r.auto ? '공공데이터 다시 넣기' : esc(r.nickname || '탈퇴한 사람')} · ${when(r.created_at)}</small>`;
     const note = r.note ? `<p class="inb-note">${esc(r.note)}</p>` : '';
-    // 주소만 온 요청은 위치가 없어서, 카카오맵에서 주소를 찾아 보고 지도에서 자리를 정해 승인
+    // 위치 없이 온 요청은 "주소로 찾기"로 주소 검색 → 핀을 꽂아 두고, 맞는지 보고 승인
     if (r.kind === 'add') return `<li class="inb">
       <div class="inb-top"><i class="inb-k add">추가 요청</i>${who}</div>
       <b class="inb-name">${esc(r.name)}</b>
@@ -468,8 +471,7 @@ window.Requests = (() => {
       <div class="inb-act">
         ${r.lat != null ? `<button type="button" data-inb="look" data-id="${r.id}">지도에서 보기</button>
         <button type="button" class="ok" data-inb="ok" data-id="${r.id}">승인</button>`
-        : `<a class="inb-link" href="https://map.kakao.com/?q=${encodeURIComponent(r.address || r.name)}" target="_blank" rel="noopener">주소 찾아보기</a>
-        <button type="button" class="ok" data-inb="place" data-id="${r.id}">위치 정해 승인</button>`}
+        : `<button type="button" class="ok" data-inb="place" data-id="${r.id}">주소로 찾기</button>`}
         <button type="button" class="no" data-inb="no" data-id="${r.id}">거부</button>
       </div></li>`;
     const hides = r.kind !== 'other';
@@ -554,20 +556,24 @@ window.Requests = (() => {
       const fail = m => { if (err) { err.textContent = m; err.hidden = false; } else Reviews.toast(m); };
       if (act === 'pick') {
         keepFields();
-        return startPick(picked.lat != null ? { at: picked } : {});
+        const at = picked.lat != null ? picked : picked.found?.at;
+        return startPick({ at, hint: !picked.own && picked.found ? picked.found.how : '' });
       }
       if (act === 'unpick') {
         keepFields();
-        Object.assign(picked, { lat: null, lng: null, near: [] });
+        Object.assign(picked, { lat: null, lng: null, near: [], own: false, found: null, look: 'off', searched: picked.address.trim() });
         return showAddForm();
       }
       if (act === 'send-add') {
         keepFields();
         const name = picked.name.trim(), address = picked.address.trim();
         if (!name) { $('#req-name').focus(); return fail('카페 이름을 적어 주세요.'); }
-        if (!address && picked.lat == null) { $('#req-addr').focus(); return fail('주소를 적거나 지도에서 위치를 골라 주세요.'); }
+        if (!address) { $('#req-addr').focus(); return fail('도로명 주소를 적어 주세요.'); }
+        if (!Geocode.parse(address)) { $('#req-addr').focus(); return fail('도로명 주소로 적어 주세요. 예: 와우산로 21'); }
         rb.disabled = true;
         try {
+          await locate();   // 주소 칸에서 바로 보내기를 눌렀으면 자리 찾기가 끝날 때까지
+          if (!picked) return;
           await send({ kind: 'add', name, address: address || null, lat: picked.lat, lng: picked.lng, note: picked.note.trim() || null });
           picked = null;
           Reviews.close();
@@ -653,6 +659,9 @@ window.Requests = (() => {
       }
     }
   });
+
+  // 주소 칸을 다 적고 나오면 지도에서 자리 찾기 (엔터도 키보드를 닫아서 같음)
+  document.addEventListener('change', e => { if (e.target.id === 'req-addr') locate(); });
 
   // 메모·이름 칸에서 엔터는 보내기 대신 키보드만 닫음 (한글 조합 중 실수 방지)
   document.addEventListener('keydown', e => {
